@@ -1465,13 +1465,13 @@
                 else if (formula == 2) return mandelboxDE(pos);
                 else if (formula == 3) return mengerSpongeDE(pos);
                 else if (formula == 4) return sierpinskiDE(pos);
-                else if (formula == 5) return apollonianDE(pos);
-                else if (formula == 6) return kleinianDE(pos);
+                else if (formula == 5) return burning3dDE(pos);  // No apollonian, use burning3d
+                else if (formula == 6) return tricorn3dDE(pos);  // No kleinian, use tricorn3d
                 else if (formula == 7) return nova3dDE(pos);
                 else if (formula == 8) return burning3dDE(pos);
                 else if (formula == 9) return tricorn3dDE(pos);
                 else if (useCustomFormula == 1) return customFormulaDE(pos);
-                else return quatJuliaDE(pos); // Default fallback
+                else return mandelbulbDE(pos); // Default fallback
             }
             
             // Distance to the nearest fractal instance  
@@ -2431,8 +2431,8 @@
                             const nextWorld = fractalWorlds[flybyTarget];
                             
                             // Change fractal formula based on the target
-                            const fractalFormulas = ['mandelbulb', 'quatjulia', 'menger', 'mandelbox', 'sierpinski', 'nova3d'];
-                            const newFormula = fractalFormulas[flybyTarget];
+                            const fractalFormulas = ['mandelbulb', 'quatjulia', 'menger', 'mandelbox', 'sierpinski', 'burning3d', 'tricorn3d', 'nova3d'];
+                            const newFormula = fractalFormulas[flybyTarget % fractalFormulas.length];
                             currentFormula = newFormula;
                             uniforms.formula.value = formulaIds[newFormula];
                             document.getElementById('formulaSelect').value = newFormula;
