@@ -126,6 +126,31 @@
                     <option value="nova3d">3D Nova</option>
                 </select>
             </div>
+
+            <div class="control-group">
+                <label>Formula Morphing:</label>
+                <input type="checkbox" id="enableMorphing">
+                <span class="value-display">Enable Morphing</span>
+                <br>
+                <label>Target Formula:</label>
+                <select id="targetFormulaSelect">
+                    <option value="quatjulia">Quaternion Julia</option>
+                    <option value="mandelbulb">Mandelbulb</option>
+                    <option value="menger">Menger Sponge</option>
+                    <option value="mandelbox">Mandelbox</option>
+                    <option value="sierpinski">Sierpinski Tetrahedron</option>
+                    <option value="burning3d">3D Burning Ship</option>
+                    <option value="tricorn3d">3D Tricorn</option>
+                    <option value="nova3d" selected>3D Nova</option>
+                </select>
+                <br>
+                <label>Morph Amount:</label>
+                <input type="range" id="morphAmount" min="0" max="1" value="0" step="0.01">
+                <span class="value-display" id="morphAmountValue">0.00</span>
+                <br>
+                <input type="checkbox" id="animateMorph" onchange="toggleMorphAnim()">
+                <span class="value-display">Animate Morphing</span>
+            </div>
             
             <div class="control-group">
                 <label>Quaternion C:</label>
@@ -175,8 +200,88 @@
             <div class="control-group">
                 <button onclick="randomize()">Random</button>
                 <button onclick="reset()">Reset</button>
-                <button onclick="toggleAnim()">Animate</button>
-                <button onclick="autoRotate()">Auto Rotate</button>
+            </div>
+            
+            <div class="control-group">
+                <label>Animation:</label>
+                <input type="checkbox" id="animateC" onchange="toggleAnim()">
+                <span class="value-display">Animate C</span>
+                <input type="checkbox" id="autoRotateCheck" onchange="autoRotate()">
+                <span class="value-display">Auto Rotate</span>
+                <br>
+                <input type="checkbox" id="animateParams" onchange="toggleParamAnim()">
+                <span class="value-display">Animate Params</span>
+                <input type="checkbox" id="animateTexture" onchange="toggleTextureAnim()">
+                <span class="value-display">Animate Texture</span>
+                <br>
+                <input type="checkbox" id="animateCamera" onchange="toggleCameraAnim()">
+                <span class="value-display">Animate Camera</span>
+            </div>
+
+            <div class="control-group">
+                <label>C Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="cAnimMin" min="-2" max="2" value="-0.8" step="0.1" style="width: 80px;">
+                <span class="value-display" id="cAnimMinValue">-0.8</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="cAnimMax" min="-2" max="2" value="0.8" step="0.1" style="width: 80px;">
+                <span class="value-display" id="cAnimMaxValue">0.8</span>
+            </div>
+
+            <div class="control-group">
+                <label>Auto Rotate Speed:</label>
+                <input type="range" id="rotateSpeed" min="0.001" max="0.02" value="0.005" step="0.001" style="width: 120px;">
+                <span class="value-display" id="rotateSpeedValue">0.005</span>
+            </div>
+
+            <div class="control-group">
+                <label>Power Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="powerAnimMin" min="1" max="12" value="2" step="0.5" style="width: 80px;">
+                <span class="value-display" id="powerAnimMinValue">2.0</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="powerAnimMax" min="1" max="12" value="8" step="0.5" style="width: 80px;">
+                <span class="value-display" id="powerAnimMaxValue">8.0</span>
+            </div>
+
+            <div class="control-group">
+                <label>Escape Radius Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="escapeAnimMin" min="1" max="20" value="2" step="0.5" style="width: 80px;">
+                <span class="value-display" id="escapeAnimMinValue">2.0</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="escapeAnimMax" min="1" max="20" value="8" step="0.5" style="width: 80px;">
+                <span class="value-display" id="escapeAnimMaxValue">8.0</span>
+            </div>
+
+            <div class="control-group">
+                <label>Texture Scale Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="texScaleAnimMin" min="0.1" max="10" value="0.5" step="0.1" style="width: 80px;">
+                <span class="value-display" id="texScaleAnimMinValue">0.5</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="texScaleAnimMax" min="0.1" max="10" value="5" step="0.1" style="width: 80px;">
+                <span class="value-display" id="texScaleAnimMaxValue">5.0</span>
+            </div>
+
+            <div class="control-group">
+                <label>Texture Intensity Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="texIntensityAnimMin" min="0" max="40" value="5" step="1" style="width: 80px;">
+                <span class="value-display" id="texIntensityAnimMinValue">5</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="texIntensityAnimMax" min="0" max="40" value="25" step="1" style="width: 80px;">
+                <span class="value-display" id="texIntensityAnimMaxValue">25</span>
+            </div>
+
+            <div class="control-group">
+                <label>Camera Distance Animation Range:</label>
+                <label style="font-size: 9px;">Min:</label>
+                <input type="range" id="camDistAnimMin" min="1" max="8" value="2" step="0.1" style="width: 80px;">
+                <span class="value-display" id="camDistAnimMinValue">2.0</span>
+                <label style="font-size: 9px;">Max:</label>
+                <input type="range" id="camDistAnimMax" min="1" max="8" value="5" step="0.1" style="width: 80px;">
+                <span class="value-display" id="camDistAnimMaxValue">5.0</span>
             </div>
             
             <div class="control-group">
@@ -202,12 +307,24 @@
                 <input type="checkbox" id="useTexture">
                 <span class="value-display">Enable</span>
                 <br>
+                <label>Texture Type:</label>
+                <select id="textureType">
+                    <option value="0">Colorful Noise</option>
+                    <option value="1">Marble</option>
+                    <option value="2">Wood Grain</option>
+                    <option value="3">Metal</option>
+                    <option value="4">Fire</option>
+                    <option value="5">Ice</option>
+                    <option value="6">Electric</option>
+                    <option value="7">Organic</option>
+                </select>
+                <br>
                 <label>Texture Scale:</label>
                 <input type="range" id="textureScale" min="0.1" max="10" value="2" step="0.1">
                 <span class="value-display" id="textureScaleValue">2.0</span>
                 <br>
                 <label>Texture Intensity:</label>
-                <input type="range" id="textureIntensity" min="0" max="100" value="5" step="1">
+                <input type="range" id="textureIntensity" min="0" max="40" value="5" step="1">
                 <span class="value-display" id="textureIntensityValue">5</span>
             </div>
         </div>
@@ -226,11 +343,25 @@
         let scene, camera, renderer, material, mesh;
         let uniforms = {};
         let animating = false, autoRotating = false;
+        let paramAnimating = false, textureAnimating = false, cameraAnimating = false;
+        let morphAnimating = false;
         let mouseX = 0, mouseY = 0, isDragging = false;
         let rotX = 0.3, rotY = 0.0;
         let frameCount = 0, lastTime = Date.now();
         let currentFormula = 'mandelbulb';
+        let targetFormula = 'nova3d';
         let keys = {};
+        
+        // Animation range variables
+        let animRanges = {
+            cMin: -0.8, cMax: 0.8,
+            rotateSpeed: 0.005,
+            powerMin: 2.0, powerMax: 8.0,
+            escapeMin: 2.0, escapeMax: 8.0,
+            texScaleMin: 0.5, texScaleMax: 5.0,
+            texIntensityMin: 5, texIntensityMax: 25,
+            camDistMin: 2.0, camDistMax: 5.0
+        };
         
         const vertexShader = `
             varying vec2 vUv;
@@ -259,6 +390,10 @@
             uniform float textureScale;
             uniform float textureIntensity;
             uniform int useTexture;
+            uniform int textureType;
+            uniform int enableMorphing;
+            uniform int targetFormula;
+            uniform float morphAmount;
             varying vec2 vUv;
             
             // 3D Noise functions for procedural texturing
@@ -297,7 +432,7 @@
                 return value;
             }
             
-            vec3 texture3d(vec3 pos) {
+            vec3 colorfulNoise(vec3 pos) {
                 vec3 p = pos * textureScale;
                 
                 // Multiple octaves of noise for complex texture
@@ -307,25 +442,207 @@
                 float n4 = fbm3d(p * 8.7 + vec3(5.2, 2.8, 9.1));
                 
                 // Create more vibrant color variations
-                vec3 color1 = vec3(1.2, 0.3, 0.1);  // Bright orange-red
-                vec3 color2 = vec3(0.1, 0.4, 1.2);  // Bright blue
-                vec3 color3 = vec3(0.8, 1.1, 0.2);  // Bright yellow-green
-                vec3 color4 = vec3(1.0, 0.2, 0.9);  // Magenta
+                vec3 color1 = vec3(2.0, 0.2, 0.0);  // Intense red
+                vec3 color2 = vec3(0.0, 0.3, 2.2);  // Intense blue
+                vec3 color3 = vec3(1.8, 1.6, 0.0);  // Intense yellow
+                vec3 color4 = vec3(1.5, 0.0, 1.8);  // Intense magenta
                 
-                // More complex color mixing
-                vec3 texColor = mix(color1, color2, smoothstep(-0.5, 0.5, n1));
-                texColor = mix(texColor, color3, smoothstep(-0.3, 0.7, n2));
-                texColor = mix(texColor, color4, smoothstep(-0.2, 0.2, n3) * 0.3);
+                // More complex color mixing with higher saturation
+                vec3 texColor = mix(color1, color2, smoothstep(-0.8, 0.8, n1));
+                texColor = mix(texColor, color3, smoothstep(-0.5, 0.9, n2) * 0.7);
+                texColor = mix(texColor, color4, smoothstep(-0.4, 0.4, n3) * 0.5);
                 
                 // Add dramatic surface detail variations
-                float detail = 1.0 + n3 * 0.6 + n4 * 0.4;
+                float detail = 1.2 + n3 * 0.8 + n4 * 0.6;
                 texColor *= detail;
                 
-                // Create some high-contrast areas
-                float contrast = smoothstep(0.3, 0.7, abs(n1 + n2 * 0.5));
-                texColor = mix(texColor * 0.3, texColor * 1.8, contrast);
+                // Create more pronounced high-contrast areas
+                float contrast = smoothstep(0.2, 0.8, abs(n1 + n2 * 0.7));
+                texColor = mix(texColor * 0.1, texColor * 2.5, contrast);
                 
-                return clamp(texColor, 0.0, 2.0);
+                // Boost saturation
+                float luminance = dot(texColor, vec3(0.299, 0.587, 0.114));
+                texColor = mix(vec3(luminance), texColor, 1.8);
+                
+                return clamp(texColor, 0.0, 3.0);
+            }
+            
+            vec3 marbleTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Marble veining pattern
+                float n1 = fbm3d(p * 0.5);
+                float n2 = fbm3d(p * 1.5 + vec3(0.3, 1.2, 0.8));
+                float marble = sin((p.x + n1 * 2.0) * 3.14159);
+                marble = abs(marble);
+                marble = pow(marble, 0.3);
+                
+                // Marble colors - white to gray to black with veining
+                vec3 base = vec3(0.9, 0.85, 0.8);  // Cream white
+                vec3 vein = vec3(0.3, 0.25, 0.2);  // Dark brown
+                vec3 accent = vec3(0.6, 0.55, 0.5); // Medium gray
+                
+                vec3 texColor = mix(vein, base, marble);
+                texColor = mix(texColor, accent, smoothstep(0.3, 0.7, n2) * 0.5);
+                
+                return clamp(texColor * 2.0, 0.0, 3.0);
+            }
+            
+            vec3 woodTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Wood grain pattern
+                float grain = sin(p.y * 12.0 + fbm3d(p * 2.0) * 4.0);
+                grain = (grain + 1.0) * 0.5;
+                grain = pow(grain, 0.7);
+                
+                // Wood colors
+                vec3 darkWood = vec3(0.4, 0.2, 0.1);
+                vec3 lightWood = vec3(0.8, 0.6, 0.3);
+                vec3 knot = vec3(0.2, 0.1, 0.05);
+                
+                vec3 texColor = mix(darkWood, lightWood, grain);
+                
+                // Add knots
+                float knotNoise = fbm3d(p * 4.0);
+                float knots = smoothstep(0.6, 0.8, abs(knotNoise));
+                texColor = mix(texColor, knot, knots * 0.7);
+                
+                return clamp(texColor * 2.5, 0.0, 3.0);
+            }
+            
+            vec3 metalTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Metallic surface variation
+                float n1 = fbm3d(p * 8.0);
+                float n2 = noise3d(p * 20.0);
+                float n3 = noise3d(p * 50.0);
+                
+                // Metallic colors - steel to copper
+                vec3 steel = vec3(0.7, 0.7, 0.8);
+                vec3 copper = vec3(0.9, 0.4, 0.2);
+                vec3 brass = vec3(0.8, 0.7, 0.3);
+                
+                vec3 texColor = mix(steel, copper, smoothstep(-0.3, 0.3, n1));
+                texColor = mix(texColor, brass, smoothstep(0.2, 0.6, n2) * 0.3);
+                
+                // Add metallic shine variation
+                float shine = 1.0 + n3 * 0.5;
+                texColor *= shine;
+                
+                return clamp(texColor * 2.0, 0.0, 3.0);
+            }
+            
+            vec3 fireTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Fire-like turbulence
+                float n1 = fbm3d(p + vec3(0.0, 0.0, 0.0));
+                float n2 = fbm3d(p * 2.0 + vec3(0.1, 0.2, 0.0));
+                float n3 = fbm3d(p * 4.0 + vec3(0.2, 0.4, 0.0));
+                
+                // Fire colors
+                vec3 yellow = vec3(2.0, 1.5, 0.0);
+                vec3 orange = vec3(2.0, 0.6, 0.0);
+                vec3 red = vec3(1.8, 0.2, 0.0);
+                vec3 darkRed = vec3(0.8, 0.0, 0.0);
+                
+                float flame = (n1 + n2 * 0.5 + n3 * 0.25);
+                flame = clamp(flame + 0.5, 0.0, 1.0);
+                
+                vec3 texColor = mix(darkRed, red, flame);
+                texColor = mix(texColor, orange, smoothstep(0.3, 0.7, flame));
+                texColor = mix(texColor, yellow, smoothstep(0.6, 1.0, flame));
+                
+                return clamp(texColor, 0.0, 4.0);
+            }
+            
+            vec3 iceTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Ice crystal structure
+                float n1 = fbm3d(p * 2.0);
+                float n2 = fbm3d(p * 6.0);
+                float n3 = noise3d(p * 15.0);
+                
+                // Ice colors
+                vec3 deepBlue = vec3(0.2, 0.4, 0.8);
+                vec3 lightBlue = vec3(0.6, 0.8, 1.2);
+                vec3 white = vec3(1.0, 1.0, 1.0);
+                vec3 cyan = vec3(0.3, 0.9, 1.0);
+                
+                vec3 texColor = mix(deepBlue, lightBlue, smoothstep(-0.5, 0.5, n1));
+                texColor = mix(texColor, white, smoothstep(0.3, 0.8, n2) * 0.6);
+                texColor = mix(texColor, cyan, smoothstep(0.5, 0.9, abs(n3)) * 0.4);
+                
+                // Add crystalline shine
+                float shine = 1.0 + abs(n3) * 0.8;
+                texColor *= shine;
+                
+                return clamp(texColor * 1.8, 0.0, 3.0);
+            }
+            
+            vec3 electricTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Electric plasma effect
+                float n1 = fbm3d(p * 3.0);
+                float n2 = fbm3d(p * 8.0 + vec3(1.0, 2.0, 3.0));
+                float n3 = noise3d(p * 20.0);
+                
+                // Electric colors
+                vec3 purple = vec3(0.8, 0.2, 1.5);
+                vec3 blue = vec3(0.2, 0.5, 2.0);
+                vec3 cyan = vec3(0.0, 1.2, 1.8);
+                vec3 white = vec3(2.0, 2.0, 2.0);
+                
+                float energy = abs(n1) + abs(n2) * 0.5;
+                vec3 texColor = mix(purple, blue, smoothstep(0.0, 0.6, energy));
+                texColor = mix(texColor, cyan, smoothstep(0.4, 0.8, energy));
+                
+                // Lightning bolts
+                float bolt = smoothstep(0.8, 0.95, abs(n3));
+                texColor = mix(texColor, white, bolt);
+                
+                return clamp(texColor, 0.0, 4.0);
+            }
+            
+            vec3 organicTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Organic cellular pattern
+                float n1 = fbm3d(p);
+                float n2 = fbm3d(p * 3.0 + vec3(2.1, 1.3, 0.7));
+                float n3 = fbm3d(p * 7.0 + vec3(4.2, 2.8, 1.9));
+                
+                // Organic colors - flesh tones and green
+                vec3 pink = vec3(1.2, 0.6, 0.8);
+                vec3 green = vec3(0.4, 1.0, 0.3);
+                vec3 purple = vec3(0.8, 0.4, 1.0);
+                vec3 yellow = vec3(1.0, 0.9, 0.3);
+                
+                // Create cellular pattern
+                float cells = sin(n1 * 6.28) * sin(n2 * 6.28);
+                cells = (cells + 1.0) * 0.5;
+                
+                vec3 texColor = mix(green, pink, cells);
+                texColor = mix(texColor, purple, smoothstep(0.3, 0.7, abs(n3)) * 0.4);
+                texColor = mix(texColor, yellow, smoothstep(0.6, 0.9, cells) * 0.3);
+                
+                return clamp(texColor * 1.5, 0.0, 3.0);
+            }
+            
+            vec3 texture3d(vec3 pos) {
+                if (textureType == 0) return colorfulNoise(pos);
+                else if (textureType == 1) return marbleTexture(pos);
+                else if (textureType == 2) return woodTexture(pos);
+                else if (textureType == 3) return metalTexture(pos);
+                else if (textureType == 4) return fireTexture(pos);
+                else if (textureType == 5) return iceTexture(pos);
+                else if (textureType == 6) return electricTexture(pos);
+                else if (textureType == 7) return organicTexture(pos);
+                return colorfulNoise(pos);
             }
             
             // Rotation matrices
@@ -556,15 +873,35 @@
             }
             
             float getDistance(vec3 pos) {
-                if (formula == 0) return quatJuliaDE(pos);
-                else if (formula == 1) return mandelbulbDE(pos);
-                else if (formula == 2) return mengerSpongeDE(pos);
-                else if (formula == 3) return mandelboxDE(pos);
-                else if (formula == 4) return sierpinskiDE(pos);
-                else if (formula == 5) return burning3dDE(pos);
-                else if (formula == 6) return tricorn3dDE(pos);
-                else if (formula == 7) return nova3dDE(pos);
-                return quatJuliaDE(pos);
+                float primaryDist;
+                if (formula == 0) primaryDist = quatJuliaDE(pos);
+                else if (formula == 1) primaryDist = mandelbulbDE(pos);
+                else if (formula == 2) primaryDist = mengerSpongeDE(pos);
+                else if (formula == 3) primaryDist = mandelboxDE(pos);
+                else if (formula == 4) primaryDist = sierpinskiDE(pos);
+                else if (formula == 5) primaryDist = burning3dDE(pos);
+                else if (formula == 6) primaryDist = tricorn3dDE(pos);
+                else if (formula == 7) primaryDist = nova3dDE(pos);
+                else primaryDist = quatJuliaDE(pos);
+                
+                if (enableMorphing == 1 && morphAmount > 0.0) {
+                    float targetDist;
+                    if (targetFormula == 0) targetDist = quatJuliaDE(pos);
+                    else if (targetFormula == 1) targetDist = mandelbulbDE(pos);
+                    else if (targetFormula == 2) targetDist = mengerSpongeDE(pos);
+                    else if (targetFormula == 3) targetDist = mandelboxDE(pos);
+                    else if (targetFormula == 4) targetDist = sierpinskiDE(pos);
+                    else if (targetFormula == 5) targetDist = burning3dDE(pos);
+                    else if (targetFormula == 6) targetDist = tricorn3dDE(pos);
+                    else if (targetFormula == 7) targetDist = nova3dDE(pos);
+                    else targetDist = quatJuliaDE(pos);
+                    
+                    // Smooth blend between the two distance functions
+                    float t = smoothstep(0.0, 1.0, morphAmount);
+                    return mix(primaryDist, targetDist, t);
+                }
+                
+                return primaryDist;
             }
             
             vec3 getNormal(vec3 pos) {
@@ -623,31 +960,31 @@
                 // Apply 3D texture if enabled
                 if (useTexture == 1) {
                     vec3 texColor = texture3d(pos);
-                    float intensity = textureIntensity / 10.0; // Normalize from 0-100 to 0-10
+                    float intensity = textureIntensity / 10.0; // Normalize from 0-40 to 0-4
                     
                     if (intensity <= 1.0) {
-                        // Normal blending for intensity 0-1
-                        baseColor = mix(baseColor, texColor, intensity);
+                        // Normal blending for intensity 0-1 - preserve texture vibrancy
+                        baseColor = mix(baseColor * 0.3, texColor, intensity);
                     } else {
                         // Enhanced blending for intensity > 1
                         float normalIntensity = 1.0;
                         float enhanceIntensity = intensity - 1.0;
                         
-                        // Start with full texture blend
-                        baseColor = texColor;
+                        // Start with vibrant texture blend
+                        baseColor = mix(baseColor * 0.2, texColor, normalIntensity);
                         
                         // Add multiplicative enhancement
-                        baseColor = mix(baseColor, baseColor * texColor, min(enhanceIntensity * 0.3, 1.0));
+                        baseColor = mix(baseColor, baseColor * texColor, min(enhanceIntensity * 0.4, 1.0));
                         
                         // Add additive enhancement for extreme brightness
-                        baseColor += texColor * enhanceIntensity * 0.2;
+                        baseColor += texColor * enhanceIntensity * 0.3;
                         
                         // Add contrast enhancement
-                        float contrast = 1.0 + enhanceIntensity * 0.5;
+                        float contrast = 1.0 + enhanceIntensity * 0.6;
                         baseColor = pow(abs(baseColor), vec3(1.0 / contrast)) * sign(baseColor);
                         
                         // Allow very high values but prevent NaN
-                        baseColor = clamp(baseColor, 0.0, 10.0);
+                        baseColor = clamp(baseColor, 0.0, 15.0);
                     }
                 }
                 
@@ -757,7 +1094,11 @@
                     diffuse: { value: 0.7 },
                     textureScale: { value: 2.0 },
                     textureIntensity: { value: 5.0 },
-                    useTexture: { value: 0 }
+                    useTexture: { value: 0 },
+                    textureType: { value: 0 },
+                    enableMorphing: { value: 0 },
+                    targetFormula: { value: 7 },
+                    morphAmount: { value: 0.0 }
                 };
                 
                 material = new THREE.ShaderMaterial({
@@ -776,6 +1117,14 @@
                 
                 setupControls();
                 updateParams();
+                updateAnimRangeDisplays();
+                
+                // Initialize morph amount display
+                document.getElementById('morphAmountValue').textContent = document.getElementById('morphAmount').value;
+                
+                // Apply saved settings after initialization
+                loadCurrentSettings();
+                
                 animate();
                 
             } catch (error) {
@@ -793,6 +1142,23 @@
                 document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
             });
             
+            // Target formula change
+            document.getElementById('targetFormulaSelect').addEventListener('change', function() {
+                targetFormula = this.value;
+                uniforms.targetFormula.value = formulaIds[targetFormula];
+            });
+            
+            // Morphing controls
+            document.getElementById('enableMorphing').addEventListener('change', function() {
+                uniforms.enableMorphing.value = this.checked ? 1 : 0;
+            });
+            
+            document.getElementById('morphAmount').addEventListener('input', function() {
+                uniforms.morphAmount.value = parseFloat(this.value);
+                document.getElementById('morphAmountValue').textContent = this.value;
+                saveCurrentSettings();
+            });
+            
             // Parameter controls
             ['cReal', 'cImag', 'cJ', 'cK', 'maxIter', 'power', 'escapeRadius', 
              'raySteps', 'detail', 'camDistance', 'ambient', 'diffuse', 'textureScale', 'textureIntensity'].forEach(id => {
@@ -802,8 +1168,19 @@
                 }
             });
             
-            // Texture checkbox
+            // Animation range controls
+            ['cAnimMin', 'cAnimMax', 'rotateSpeed', 'powerAnimMin', 'powerAnimMax', 
+             'escapeAnimMin', 'escapeAnimMax', 'texScaleAnimMin', 'texScaleAnimMax',
+             'texIntensityAnimMin', 'texIntensityAnimMax', 'camDistAnimMin', 'camDistAnimMax'].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', updateAnimRanges);
+                }
+            });
+            
+            // Texture checkbox and select
             document.getElementById('useTexture').addEventListener('change', updateParams);
+            document.getElementById('textureType').addEventListener('change', updateParams);
             
             // Mouse controls
             renderer.domElement.addEventListener('mousedown', (e) => {
@@ -878,13 +1255,49 @@
             uniforms.textureScale.value = parseFloat(document.getElementById('textureScale').value);
             uniforms.textureIntensity.value = parseFloat(document.getElementById('textureIntensity').value);
             uniforms.useTexture.value = document.getElementById('useTexture').checked ? 1 : 0;
+            uniforms.textureType.value = parseInt(document.getElementById('textureType').value);
             
             updateDisplayValues();
             saveCurrentSettings();
         }
         
+        function updateAnimRanges() {
+            animRanges.cMin = parseFloat(document.getElementById('cAnimMin').value);
+            animRanges.cMax = parseFloat(document.getElementById('cAnimMax').value);
+            animRanges.rotateSpeed = parseFloat(document.getElementById('rotateSpeed').value);
+            animRanges.powerMin = parseFloat(document.getElementById('powerAnimMin').value);
+            animRanges.powerMax = parseFloat(document.getElementById('powerAnimMax').value);
+            animRanges.escapeMin = parseFloat(document.getElementById('escapeAnimMin').value);
+            animRanges.escapeMax = parseFloat(document.getElementById('escapeAnimMax').value);
+            animRanges.texScaleMin = parseFloat(document.getElementById('texScaleAnimMin').value);
+            animRanges.texScaleMax = parseFloat(document.getElementById('texScaleAnimMax').value);
+            animRanges.texIntensityMin = parseFloat(document.getElementById('texIntensityAnimMin').value);
+            animRanges.texIntensityMax = parseFloat(document.getElementById('texIntensityAnimMax').value);
+            animRanges.camDistMin = parseFloat(document.getElementById('camDistAnimMin').value);
+            animRanges.camDistMax = parseFloat(document.getElementById('camDistAnimMax').value);
+            
+            updateAnimRangeDisplays();
+            saveCurrentSettings();
+        }
+        
+        function updateAnimRangeDisplays() {
+            document.getElementById('cAnimMinValue').textContent = animRanges.cMin.toFixed(1);
+            document.getElementById('cAnimMaxValue').textContent = animRanges.cMax.toFixed(1);
+            document.getElementById('rotateSpeedValue').textContent = animRanges.rotateSpeed.toFixed(3);
+            document.getElementById('powerAnimMinValue').textContent = animRanges.powerMin.toFixed(1);
+            document.getElementById('powerAnimMaxValue').textContent = animRanges.powerMax.toFixed(1);
+            document.getElementById('escapeAnimMinValue').textContent = animRanges.escapeMin.toFixed(1);
+            document.getElementById('escapeAnimMaxValue').textContent = animRanges.escapeMax.toFixed(1);
+            document.getElementById('texScaleAnimMinValue').textContent = animRanges.texScaleMin.toFixed(1);
+            document.getElementById('texScaleAnimMaxValue').textContent = animRanges.texScaleMax.toFixed(1);
+            document.getElementById('texIntensityAnimMinValue').textContent = Math.round(animRanges.texIntensityMin);
+            document.getElementById('texIntensityAnimMaxValue').textContent = Math.round(animRanges.texIntensityMax);
+            document.getElementById('camDistAnimMinValue').textContent = animRanges.camDistMin.toFixed(1);
+            document.getElementById('camDistAnimMaxValue').textContent = animRanges.camDistMax.toFixed(1);
+        }
+
         function updateDisplayValues() {
-            document.getElementById('maxIterValue').textContent = uniforms.maxIter.value;
+            document.getElementById('maxIterValue').textContent = Math.round(uniforms.maxIter.value);
             document.getElementById('powerValue').textContent = uniforms.power.value.toFixed(1);
             document.getElementById('escapeRadiusValue').textContent = uniforms.escapeRadius.value.toFixed(1);
             document.getElementById('rayStepsValue').textContent = uniforms.raySteps.value;
@@ -892,6 +1305,26 @@
             document.getElementById('camDistanceValue').textContent = uniforms.camDistance.value.toFixed(1);
             document.getElementById('textureScaleValue').textContent = uniforms.textureScale.value.toFixed(1);
             document.getElementById('textureIntensityValue').textContent = Math.round(uniforms.textureIntensity.value);
+            
+            // Update slider positions during animation
+            if (paramAnimating) {
+                document.getElementById('maxIter').value = Math.round(uniforms.maxIter.value);
+                document.getElementById('power').value = uniforms.power.value.toFixed(1);
+                document.getElementById('escapeRadius').value = uniforms.escapeRadius.value.toFixed(1);
+                document.getElementById('detail').value = uniforms.detail.value.toFixed(4);
+            }
+            
+            if (textureAnimating) {
+                document.getElementById('textureScale').value = uniforms.textureScale.value.toFixed(1);
+                document.getElementById('textureIntensity').value = Math.round(uniforms.textureIntensity.value);
+                document.getElementById('textureType').value = uniforms.textureType.value;
+            }
+            
+            if (cameraAnimating) {
+                document.getElementById('camDistance').value = uniforms.camDistance.value.toFixed(1);
+                document.getElementById('ambient').value = uniforms.ambient.value.toFixed(1);
+                document.getElementById('diffuse').value = uniforms.diffuse.value.toFixed(1);
+            }
         }
         
         function animate() {
@@ -909,15 +1342,75 @@
                 uniforms.rotY.value = rotY;
                 
                 if (autoRotating) {
-                    rotY += 0.005;
+                    rotY += animRanges.rotateSpeed;
                     uniforms.rotY.value = rotY;
                 }
                 
                 if (animating) {
                     const t = Date.now() * 0.0005;
-                    uniforms.c.value.x = Math.sin(t * 0.7) * 0.8;
-                    uniforms.c.value.y = Math.cos(t) * 0.8;
+                    const cRange = animRanges.cMax - animRanges.cMin;
+                    const cCenter = (animRanges.cMax + animRanges.cMin) / 2;
+                    uniforms.c.value.x = cCenter + Math.sin(t * 0.7) * (cRange / 2);
+                    uniforms.c.value.y = cCenter + Math.cos(t) * (cRange / 2);
                     updateDisplayValues();
+                }
+                
+                if (paramAnimating) {
+                    const t = Date.now() * 0.0003;
+                    // Animate fractal parameters using custom ranges
+                    const powerRange = animRanges.powerMax - animRanges.powerMin;
+                    const powerCenter = (animRanges.powerMax + animRanges.powerMin) / 2;
+                    uniforms.power.value = powerCenter + Math.sin(t * 0.8) * (powerRange / 2);
+                    
+                    const escapeRange = animRanges.escapeMax - animRanges.escapeMin;
+                    const escapeCenter = (animRanges.escapeMax + animRanges.escapeMin) / 2;
+                    uniforms.escapeRadius.value = escapeCenter + Math.sin(t * 0.6) * (escapeRange / 2);
+                    
+                    uniforms.maxIter.value = 32 + Math.sin(t * 0.4) * 20;
+                    uniforms.detail.value = 0.001 + Math.sin(t * 1.2) * 0.005;
+                    updateDisplayValues();
+                }
+                
+                if (textureAnimating) {
+                    const t = Date.now() * 0.0008;
+                    // Animate texture parameters using custom ranges
+                    const scaleRange = animRanges.texScaleMax - animRanges.texScaleMin;
+                    const scaleCenter = (animRanges.texScaleMax + animRanges.texScaleMin) / 2;
+                    uniforms.textureScale.value = scaleCenter + Math.sin(t * 0.5) * (scaleRange / 2);
+                    
+                    const intensityRange = animRanges.texIntensityMax - animRanges.texIntensityMin;
+                    const intensityCenter = (animRanges.texIntensityMax + animRanges.texIntensityMin) / 2;
+                    uniforms.textureIntensity.value = intensityCenter + Math.sin(t * 0.7) * (intensityRange / 2);
+                    
+                    // Cycle through texture types
+                    uniforms.textureType.value = Math.floor((Math.sin(t * 0.1) + 1) * 4);
+                    updateDisplayValues();
+                }
+                
+                if (cameraAnimating) {
+                    const t = Date.now() * 0.0004;
+                    // Animate camera parameters using custom ranges
+                    const distRange = animRanges.camDistMax - animRanges.camDistMin;
+                    const distCenter = (animRanges.camDistMax + animRanges.camDistMin) / 2;
+                    uniforms.camDistance.value = distCenter + Math.sin(t * 0.6) * (distRange / 2);
+                    
+                    uniforms.ambient.value = 0.3 + Math.sin(t * 0.9) * 0.2;
+                    uniforms.diffuse.value = 0.7 + Math.sin(t * 0.8) * 0.3;
+                    
+                    // Smooth camera orbit
+                    rotY += Math.sin(t * 0.3) * 0.01;
+                    rotX = 0.3 + Math.sin(t * 0.4) * 0.5;
+                    uniforms.rotX.value = rotX;
+                    uniforms.rotY.value = rotY;
+                    updateDisplayValues();
+                }
+                
+                if (morphAnimating) {
+                    const t = Date.now() * 0.0002;
+                    // Animate morphing between 0 and 1
+                    uniforms.morphAmount.value = (Math.sin(t) + 1.0) * 0.5;
+                    document.getElementById('morphAmount').value = uniforms.morphAmount.value.toFixed(2);
+                    document.getElementById('morphAmountValue').textContent = uniforms.morphAmount.value.toFixed(2);
                 }
                 
                 renderer.render(scene, camera);
@@ -968,11 +1461,27 @@
         }
         
         function toggleAnim() {
-            animating = !animating;
+            animating = document.getElementById('animateC').checked;
         }
         
         function autoRotate() {
-            autoRotating = !autoRotating;
+            autoRotating = document.getElementById('autoRotateCheck').checked;
+        }
+        
+        function toggleParamAnim() {
+            paramAnimating = document.getElementById('animateParams').checked;
+        }
+        
+        function toggleTextureAnim() {
+            textureAnimating = document.getElementById('animateTexture').checked;
+        }
+        
+        function toggleCameraAnim() {
+            cameraAnimating = document.getElementById('animateCamera').checked;
+        }
+        
+        function toggleMorphAnim() {
+            morphAnimating = document.getElementById('animateMorph').checked;
         }
         
         // Local storage functions
@@ -994,8 +1503,21 @@
                 textureScale: document.getElementById('textureScale').value,
                 textureIntensity: document.getElementById('textureIntensity').value,
                 useTexture: document.getElementById('useTexture').checked,
+                textureType: document.getElementById('textureType').value,
                 rotX: rotX,
-                rotY: rotY
+                rotY: rotY,
+                animateC: document.getElementById('animateC').checked,
+                autoRotateCheck: document.getElementById('autoRotateCheck').checked,
+                animateParams: document.getElementById('animateParams').checked,
+                animateTexture: document.getElementById('animateTexture').checked,
+                animateCamera: document.getElementById('animateCamera').checked,
+                // Morphing settings
+                enableMorphing: document.getElementById('enableMorphing').checked,
+                targetFormulaSelect: targetFormula,
+                morphAmount: document.getElementById('morphAmount').value,
+                animateMorph: document.getElementById('animateMorph').checked,
+                // Animation ranges
+                animRanges: animRanges
             };
             localStorage.setItem('fractalSettings', JSON.stringify(settings));
         }
@@ -1022,24 +1544,82 @@
                 document.getElementById('textureScale').value = parsed.textureScale || 2.0;
                 document.getElementById('textureIntensity').value = parsed.textureIntensity || 5;
                 document.getElementById('useTexture').checked = parsed.useTexture || false;
+                document.getElementById('textureType').value = parsed.textureType || 0;
+                
+                // Update animation checkboxes
+                document.getElementById('animateC').checked = parsed.animateC || false;
+                document.getElementById('autoRotateCheck').checked = parsed.autoRotateCheck || false;
+                document.getElementById('animateParams').checked = parsed.animateParams || false;
+                document.getElementById('animateTexture').checked = parsed.animateTexture || false;
+                document.getElementById('animateCamera').checked = parsed.animateCamera || false;
+                
+                // Update morphing controls
+                document.getElementById('enableMorphing').checked = parsed.enableMorphing || false;
+                document.getElementById('targetFormulaSelect').value = parsed.targetFormulaSelect || 'nova3d';
+                document.getElementById('morphAmount').value = parsed.morphAmount || 0;
+                document.getElementById('morphAmountValue').textContent = (parsed.morphAmount || 0);
+                document.getElementById('animateMorph').checked = parsed.animateMorph || false;
+                
+                // Update animation states
+                animating = parsed.animateC || false;
+                autoRotating = parsed.autoRotateCheck || false;
+                paramAnimating = parsed.animateParams || false;
+                textureAnimating = parsed.animateTexture || false;
+                cameraAnimating = parsed.animateCamera || false;
+                morphAnimating = parsed.animateMorph || false;
+                
+                // Update morphing variables
+                targetFormula = parsed.targetFormulaSelect || 'nova3d';
                 
                 // Update camera rotation
                 rotX = parsed.rotX || 0.3;
                 rotY = parsed.rotY || 0.0;
                 
+                // Update animation ranges
+                if (parsed.animRanges) {
+                    animRanges = { ...animRanges, ...parsed.animRanges };
+                    
+                    // Update range sliders
+                    document.getElementById('cAnimMin').value = animRanges.cMin;
+                    document.getElementById('cAnimMax').value = animRanges.cMax;
+                    document.getElementById('rotateSpeed').value = animRanges.rotateSpeed;
+                    document.getElementById('powerAnimMin').value = animRanges.powerMin;
+                    document.getElementById('powerAnimMax').value = animRanges.powerMax;
+                    document.getElementById('escapeAnimMin').value = animRanges.escapeMin;
+                    document.getElementById('escapeAnimMax').value = animRanges.escapeMax;
+                    document.getElementById('texScaleAnimMin').value = animRanges.texScaleMin;
+                    document.getElementById('texScaleAnimMax').value = animRanges.texScaleMax;
+                    document.getElementById('texIntensityAnimMin').value = animRanges.texIntensityMin;
+                    document.getElementById('texIntensityAnimMax').value = animRanges.texIntensityMax;
+                    document.getElementById('camDistAnimMin').value = animRanges.camDistMin;
+                    document.getElementById('camDistAnimMax').value = animRanges.camDistMax;
+                    
+                    updateAnimRangeDisplays();
+                }
+                
                 // Update formula
                 currentFormula = parsed.formulaSelect || 'mandelbulb';
-                uniforms.formula.value = formulaIds[currentFormula];
-                document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+                if (uniforms && uniforms.formula) {
+                    uniforms.formula.value = formulaIds[currentFormula];
+                }
+                if (document.getElementById('currentFormula')) {
+                    document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+                }
                 
-                updateParams();
+                // Only call updateParams if uniforms exist (i.e., after init)
+                if (uniforms && Object.keys(uniforms).length > 0) {
+                    updateParams();
+                    // Update morphing uniforms
+                    uniforms.enableMorphing.value = parsed.enableMorphing ? 1 : 0;
+                    uniforms.targetFormula.value = formulaIds[targetFormula];
+                    uniforms.morphAmount.value = parseFloat(parsed.morphAmount || 0);
+                }
             }
         }
         
         function savePreset() {
             const presetName = document.getElementById('presetName').value.trim();
             if (!presetName) {
-                alert('Please enter a preset name');
                 return;
             }
             
@@ -1060,8 +1640,21 @@
                 textureScale: document.getElementById('textureScale').value,
                 textureIntensity: document.getElementById('textureIntensity').value,
                 useTexture: document.getElementById('useTexture').checked,
+                textureType: document.getElementById('textureType').value,
                 rotX: rotX,
-                rotY: rotY
+                rotY: rotY,
+                animateC: document.getElementById('animateC').checked,
+                autoRotateCheck: document.getElementById('autoRotateCheck').checked,
+                animateParams: document.getElementById('animateParams').checked,
+                animateTexture: document.getElementById('animateTexture').checked,
+                animateCamera: document.getElementById('animateCamera').checked,
+                // Morphing settings
+                enableMorphing: document.getElementById('enableMorphing').checked,
+                targetFormulaSelect: targetFormula,
+                morphAmount: document.getElementById('morphAmount').value,
+                animateMorph: document.getElementById('animateMorph').checked,
+                // Animation ranges
+                animRanges: animRanges
             };
             
             let presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
@@ -1070,13 +1663,11 @@
             
             updatePresetList();
             document.getElementById('presetName').value = '';
-            alert('Preset saved!');
         }
         
         function loadPreset() {
             const presetName = document.getElementById('presetList').value;
             if (!presetName) {
-                alert('Please select a preset to load');
                 return;
             }
             
@@ -1101,6 +1692,54 @@
                 document.getElementById('textureScale').value = settings.textureScale;
                 document.getElementById('textureIntensity').value = settings.textureIntensity;
                 document.getElementById('useTexture').checked = settings.useTexture;
+                document.getElementById('textureType').value = settings.textureType;
+                
+                // Update animation checkboxes
+                document.getElementById('animateC').checked = settings.animateC || false;
+                document.getElementById('autoRotateCheck').checked = settings.autoRotateCheck || false;
+                document.getElementById('animateParams').checked = settings.animateParams || false;
+                document.getElementById('animateTexture').checked = settings.animateTexture || false;
+                document.getElementById('animateCamera').checked = settings.animateCamera || false;
+                
+                // Update morphing controls
+                document.getElementById('enableMorphing').checked = settings.enableMorphing || false;
+                document.getElementById('targetFormulaSelect').value = settings.targetFormulaSelect || 'nova3d';
+                document.getElementById('morphAmount').value = settings.morphAmount || 0;
+                document.getElementById('morphAmountValue').textContent = (settings.morphAmount || 0);
+                document.getElementById('animateMorph').checked = settings.animateMorph || false;
+                
+                // Update animation states
+                animating = settings.animateC || false;
+                autoRotating = settings.autoRotateCheck || false;
+                paramAnimating = settings.animateParams || false;
+                textureAnimating = settings.animateTexture || false;
+                cameraAnimating = settings.animateCamera || false;
+                morphAnimating = settings.animateMorph || false;
+                
+                // Update morphing variables
+                targetFormula = settings.targetFormulaSelect || 'nova3d';
+                
+                // Update animation ranges if they exist in the preset
+                if (settings.animRanges) {
+                    animRanges = { ...animRanges, ...settings.animRanges };
+                    
+                    // Update range sliders
+                    document.getElementById('cAnimMin').value = animRanges.cMin;
+                    document.getElementById('cAnimMax').value = animRanges.cMax;
+                    document.getElementById('rotateSpeed').value = animRanges.rotateSpeed;
+                    document.getElementById('powerAnimMin').value = animRanges.powerMin;
+                    document.getElementById('powerAnimMax').value = animRanges.powerMax;
+                    document.getElementById('escapeAnimMin').value = animRanges.escapeMin;
+                    document.getElementById('escapeAnimMax').value = animRanges.escapeMax;
+                    document.getElementById('texScaleAnimMin').value = animRanges.texScaleMin;
+                    document.getElementById('texScaleAnimMax').value = animRanges.texScaleMax;
+                    document.getElementById('texIntensityAnimMin').value = animRanges.texIntensityMin;
+                    document.getElementById('texIntensityAnimMax').value = animRanges.texIntensityMax;
+                    document.getElementById('camDistAnimMin').value = animRanges.camDistMin;
+                    document.getElementById('camDistAnimMax').value = animRanges.camDistMax;
+                    
+                    updateAnimRangeDisplays();
+                }
                 
                 // Update camera rotation
                 rotX = settings.rotX;
@@ -1113,8 +1752,12 @@
                 uniforms.formula.value = formulaIds[currentFormula];
                 document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
                 
+                // Update morphing uniforms
+                uniforms.enableMorphing.value = settings.enableMorphing ? 1 : 0;
+                uniforms.targetFormula.value = formulaIds[targetFormula];
+                uniforms.morphAmount.value = parseFloat(settings.morphAmount || 0);
+                
                 updateParams();
-                alert('Preset loaded!');
             }
         }
         
@@ -1136,9 +1779,181 @@
             });
         }
         
+        // Add default presets
+        function addDefaultPresets() {
+            const defaultPresets = {
+                "Classic Mandelbulb": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "0.0", cImag: "0.0", cJ: "0.0", cK: "0.0",
+                    maxIter: "32", power: "8.0", escapeRadius: "4.0",
+                    raySteps: "128", detail: "0.001", camDistance: "3.0",
+                    ambient: "0.3", diffuse: "0.7", textureScale: "2.0", textureIntensity: "5",
+                    useTexture: false, textureType: "0",
+                    rotX: 0.3, rotY: 0.0,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Fire Mandelbulb": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "0.1", cImag: "-0.2", cJ: "0.0", cK: "0.0",
+                    maxIter: "48", power: "6.5", escapeRadius: "3.5",
+                    raySteps: "150", detail: "0.0008", camDistance: "2.8",
+                    ambient: "0.2", diffuse: "0.9", textureScale: "1.5", textureIntensity: "25",
+                    useTexture: true, textureType: "4",
+                    rotX: 0.2, rotY: 0.8,
+                    animateC: false, autoRotateCheck: true, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Ice Crystal": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "-0.1", cImag: "0.3", cJ: "0.0", cK: "0.0",
+                    maxIter: "40", power: "7.2", escapeRadius: "5.0",
+                    raySteps: "180", detail: "0.0005", camDistance: "3.5",
+                    ambient: "0.4", diffuse: "0.8", textureScale: "3.0", textureIntensity: "18",
+                    useTexture: true, textureType: "5",
+                    rotX: 0.1, rotY: 1.2,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Electric Mandelbulb": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "0.05", cImag: "0.15", cJ: "0.0", cK: "0.0",
+                    maxIter: "64", power: "5.8", escapeRadius: "6.0",
+                    raySteps: "200", detail: "0.0006", camDistance: "4.0",
+                    ambient: "0.1", diffuse: "1.2", textureScale: "2.5", textureIntensity: "30",
+                    useTexture: true, textureType: "6",
+                    rotX: 0.4, rotY: 2.1,
+                    animateC: false, autoRotateCheck: true, animateParams: false, animateTexture: true, animateCamera: false
+                },
+                "Organic Growth": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "0.2", cImag: "-0.1", cJ: "0.0", cK: "0.0",
+                    maxIter: "56", power: "4.5", escapeRadius: "4.5",
+                    raySteps: "160", detail: "0.0012", camDistance: "2.5",
+                    ambient: "0.35", diffuse: "0.85", textureScale: "1.8", textureIntensity: "22",
+                    useTexture: true, textureType: "7",
+                    rotX: 0.6, rotY: 0.5,
+                    animateC: true, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Metallic Mandelbox": {
+                    formulaSelect: "mandelbox",
+                    cReal: "-0.3", cImag: "0.2", cJ: "0.1", cK: "-0.1",
+                    maxIter: "24", power: "2.5", escapeRadius: "8.0",
+                    raySteps: "120", detail: "0.002", camDistance: "4.5",
+                    ambient: "0.25", diffuse: "1.0", textureScale: "4.0", textureIntensity: "15",
+                    useTexture: true, textureType: "3",
+                    rotX: 0.8, rotY: 1.5,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Marble Menger": {
+                    formulaSelect: "menger",
+                    cReal: "0.0", cImag: "0.0", cJ: "0.0", cK: "0.0",
+                    maxIter: "16", power: "3.0", escapeRadius: "10.0",
+                    raySteps: "100", detail: "0.003", camDistance: "6.0",
+                    ambient: "0.4", diffuse: "0.6", textureScale: "2.2", textureIntensity: "12",
+                    useTexture: true, textureType: "1",
+                    rotX: 0.7, rotY: 0.9,
+                    animateC: false, autoRotateCheck: true, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Wood Grain Sierpinski": {
+                    formulaSelect: "sierpinski",
+                    cReal: "0.0", cImag: "0.0", cJ: "0.0", cK: "0.0",
+                    maxIter: "20", power: "2.8", escapeRadius: "12.0",
+                    raySteps: "90", detail: "0.004", camDistance: "5.5",
+                    ambient: "0.5", diffuse: "0.75", textureScale: "1.2", textureIntensity: "20",
+                    useTexture: true, textureType: "2",
+                    rotX: 0.3, rotY: 2.8,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Burning Ship 3D": {
+                    formulaSelect: "burning3d",
+                    cReal: "-0.4", cImag: "0.6", cJ: "0.2", cK: "-0.1",
+                    maxIter: "44", power: "3.2", escapeRadius: "6.5",
+                    raySteps: "140", detail: "0.0015", camDistance: "3.8",
+                    ambient: "0.15", diffuse: "1.1", textureScale: "2.8", textureIntensity: "35",
+                    useTexture: true, textureType: "4",
+                    rotX: 0.5, rotY: 1.8,
+                    animateC: false, autoRotateCheck: false, animateParams: true, animateTexture: false, animateCamera: false
+                },
+                "Tricorn Dreams": {
+                    formulaSelect: "tricorn3d",
+                    cReal: "-0.6", cImag: "0.4", cJ: "-0.2", cK: "0.3",
+                    maxIter: "36", power: "4.8", escapeRadius: "5.5",
+                    raySteps: "170", detail: "0.0008", camDistance: "4.2",
+                    ambient: "0.3", diffuse: "0.9", textureScale: "3.5", textureIntensity: "28",
+                    useTexture: true, textureType: "0",
+                    rotX: 0.2, rotY: 3.4,
+                    animateC: true, autoRotateCheck: true, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Nova Explosion": {
+                    formulaSelect: "nova3d",
+                    cReal: "0.8", cImag: "-0.5", cJ: "0.3", cK: "0.1",
+                    maxIter: "28", power: "6.0", escapeRadius: "7.0",
+                    raySteps: "110", detail: "0.0025", camDistance: "5.0",
+                    ambient: "0.2", diffuse: "1.3", textureScale: "1.5", textureIntensity: "40",
+                    useTexture: true, textureType: "6",
+                    rotX: 0.9, rotY: 0.7,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: true, animateCamera: false
+                },
+                "Quaternion Classic": {
+                    formulaSelect: "quatjulia",
+                    cReal: "-0.2", cImag: "0.8", cJ: "0.0", cK: "0.0",
+                    maxIter: "48", power: "2.0", escapeRadius: "4.0",
+                    raySteps: "150", detail: "0.001", camDistance: "3.0",
+                    ambient: "0.3", diffuse: "0.7", textureScale: "2.0", textureIntensity: "8",
+                    useTexture: true, textureType: "0",
+                    rotX: 0.3, rotY: 0.0,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Quaternion Complex": {
+                    formulaSelect: "quatjulia",
+                    cReal: "-0.7", cImag: "0.3", cJ: "0.2", cK: "-0.4",
+                    maxIter: "64", power: "3.5", escapeRadius: "6.0",
+                    raySteps: "200", detail: "0.0005", camDistance: "2.2",
+                    ambient: "0.25", diffuse: "1.0", textureScale: "4.2", textureIntensity: "32",
+                    useTexture: true, textureType: "0",
+                    rotX: 0.6, rotY: 1.3,
+                    animateC: true, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: false
+                },
+                "Animated Showcase": {
+                    formulaSelect: "mandelbulb",
+                    cReal: "0.1", cImag: "0.2", cJ: "0.0", cK: "0.0",
+                    maxIter: "40", power: "6.0", escapeRadius: "5.0",
+                    raySteps: "140", detail: "0.001", camDistance: "3.5",
+                    ambient: "0.2", diffuse: "0.8", textureScale: "2.5", textureIntensity: "20",
+                    useTexture: true, textureType: "0",
+                    rotX: 0.4, rotY: 0.8,
+                    animateC: true, autoRotateCheck: true, animateParams: true, animateTexture: true, animateCamera: false
+                },
+                "Camera Dance": {
+                    formulaSelect: "mandelbox",
+                    cReal: "-0.2", cImag: "0.1", cJ: "0.0", cK: "0.0",
+                    maxIter: "32", power: "2.8", escapeRadius: "8.0",
+                    raySteps: "120", detail: "0.002", camDistance: "4.0",
+                    ambient: "0.3", diffuse: "0.7", textureScale: "3.0", textureIntensity: "15",
+                    useTexture: true, textureType: "5",
+                    rotX: 0.5, rotY: 1.0,
+                    animateC: false, autoRotateCheck: false, animateParams: false, animateTexture: false, animateCamera: true
+                }
+            };
+
+            // Check if presets already exist, if not add them
+            let existingPresets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+            let hasNewPresets = false;
+            
+            Object.keys(defaultPresets).forEach(presetName => {
+                if (!existingPresets[presetName]) {
+                    existingPresets[presetName] = defaultPresets[presetName];
+                    hasNewPresets = true;
+                }
+            });
+            
+            if (hasNewPresets) {
+                localStorage.setItem('fractalPresets', JSON.stringify(existingPresets));
+            }
+        }
+
         window.addEventListener('load', () => {
+            loadCurrentSettings(); // Load settings first
+            addDefaultPresets(); // Add default presets
             init();
-            loadCurrentSettings();
             updatePresetList();
         });
     </script>
