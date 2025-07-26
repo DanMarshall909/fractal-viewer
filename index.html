@@ -1880,6 +1880,9 @@
             });
             
             renderer.domElement.addEventListener('mousemove', (e) => {
+                // Don't process mouse movement during automatic flyby
+                if (autoFlyby) return;
+                
                 let dx, dy;
                 
                 if (pointerLocked) {
@@ -1914,8 +1917,10 @@
                 isDragging = false;
             });
             
-            // Zoom with mouse wheel (move along Z axis)
+            // Zoom with mouse wheel (move along Z axis) - disabled during flyby
             renderer.domElement.addEventListener('wheel', (e) => {
+                if (autoFlyby) return;  // Don't process wheel during automatic flyby
+                
                 e.preventDefault();
                 camPos.z += e.deltaY * 0.01;
                 camPos.z = Math.max(-10, Math.min(10, camPos.z));
@@ -2017,6 +2022,9 @@
 
         function updateCameraParams() {
             if (!uniforms || !uniforms.camPos || !uniforms.camRot) return;
+            
+            // Don't update from sliders during automatic flyby
+            if (autoFlyby) return;
             
             camPos.x = parseFloat(document.getElementById('camPosX').value);
             camPos.y = parseFloat(document.getElementById('camPosY').value);
@@ -2353,30 +2361,36 @@
                 document.getElementById('velocity').textContent = `${velocity.x.toFixed(2)}, ${velocity.y.toFixed(2)}, ${velocity.z.toFixed(2)}`;
                 document.getElementById('speed').textContent = speed.toFixed(2);
                 
-                // Roll controls
-                if (keys['q']) { // Roll left
-                    camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z - 0.02));
-                    needsUpdate = true;
-                }
-                if (keys['e']) { // Roll right
-                    camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z + 0.02));
-                    needsUpdate = true;
+                // Roll controls (only during manual flight)
+                if (!autoFlyby) {
+                    if (keys['q']) { // Roll left
+                        camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z - 0.02));
+                        needsUpdate = true;
+                    }
+                    if (keys['e']) { // Roll right
+                        camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z + 0.02));
+                        needsUpdate = true;
+                    }
                 }
                 
                 // Update uniforms and UI only if movement occurred
                 if (needsUpdate && uniforms && uniforms.camPos && uniforms.camRot) {
                     uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
                     uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
-                    document.getElementById('camPosX').value = camPos.x;
-                    document.getElementById('camPosY').value = camPos.y;
-                    document.getElementById('camPosZ').value = camPos.z;
-                    document.getElementById('camRotX').value = camRot.x;
-                    document.getElementById('camRotY').value = camRot.y;
-                    document.getElementById('camRotZ').value = camRot.z;
+                    
+                    // Only update sliders during manual control to avoid constraints
+                    if (!autoFlyby) {
+                        document.getElementById('camPosX').value = camPos.x;
+                        document.getElementById('camPosY').value = camPos.y;
+                        document.getElementById('camPosZ').value = camPos.z;
+                        document.getElementById('camRotX').value = camRot.x;
+                        document.getElementById('camRotY').value = camRot.y;
+                        document.getElementById('camRotZ').value = camRot.z;
+                    }
                     updateCameraDisplayValues();
                 }
                 
-                if (autoRotating && uniforms && uniforms.camRot) {
+                if (autoRotating && uniforms && uniforms.camRot && !autoFlyby) {
                     camRot.y += animRanges.rotateSpeed;
                     uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
                     document.getElementById('camRotY').value = camRot.y;
@@ -2432,7 +2446,7 @@
                     updateDisplayValues();
                 }
                 
-                if (cameraAnimating && uniforms) {
+                if (cameraAnimating && uniforms && !autoFlyby) {
                     const t = Date.now() * 0.0004;
                     // Animate camera parameters using custom ranges
                     const distRange = animRanges.camDistMax - animRanges.camDistMin;
