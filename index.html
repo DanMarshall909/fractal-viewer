@@ -249,7 +249,7 @@
             <div class="control-group">
                 <label>Camera Rotation:</label>
                 <label style="font-size: 9px;">X:</label>
-                <input type="range" id="camRotX" min="-3.14159" max="3.14159" value="0.3" step="0.01" style="width: 60px;">
+                <input type="range" id="camRotX" min="0" max="6.28318" value="0.3" step="0.01" style="width: 60px;">
                 <span class="value-display" id="camRotXValue">0.30</span>
                 <label style="font-size: 9px;">Y:</label>
                 <input type="range" id="camRotY" min="0" max="6.28318" value="0" step="0.01" style="width: 60px;">
@@ -1030,9 +1030,9 @@
                     vec2 uv = vec2(phi, theta);
                     vec3 nasaBackground = texture2D(backgroundTexture, uv).rgb;
                     
-                    // Enhance the NASA image
-                    nasaBackground = pow(nasaBackground, vec3(0.8)); // Gamma adjustment
-                    nasaBackground *= 1.5; // Brightness boost
+                    // Enhance the NASA image for deep space feel
+                    nasaBackground = pow(nasaBackground, vec3(1.2)); // Darker gamma adjustment
+                    nasaBackground *= 0.4; // Reduced brightness for space atmosphere
                     
                     return nasaBackground;
                 } else {
@@ -1911,9 +1911,9 @@
                 camRot.y += dx * sensitivity;
                 camRot.x += dy * sensitivity;
                 
-                // Normalize Y rotation to 0-2π range, constrain X to -π/2 to π/2
+                // Normalize both X and Y rotations to 0-2π range
                 camRot.y = normalizeAngle(camRot.y);
-                camRot.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, camRot.x));
+                camRot.x = normalizeAngle(camRot.x);
                 
                 uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
                 
@@ -2039,7 +2039,7 @@
             camPos.x = parseFloat(document.getElementById('camPosX').value);
             camPos.y = parseFloat(document.getElementById('camPosY').value);
             camPos.z = parseFloat(document.getElementById('camPosZ').value);
-            camRot.x = parseFloat(document.getElementById('camRotX').value);
+            camRot.x = normalizeAngle(parseFloat(document.getElementById('camRotX').value));
             camRot.y = normalizeAngle(parseFloat(document.getElementById('camRotY').value));
             camRot.z = normalizeAngle(parseFloat(document.getElementById('camRotZ').value));
             
@@ -2268,7 +2268,7 @@
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
                             camRot.y = normalizeAngle(Math.atan2(dx, -dz));
-                            camRot.x = Math.asin(-dy / dist);
+                            camRot.x = normalizeAngle(Math.asin(-dy / dist) + Math.PI);
                         } else {
                             flybyPhase = 'orbit';
                             document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
@@ -2294,7 +2294,7 @@
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
                             camRot.y = normalizeAngle(Math.atan2(dx, -dz));
-                            camRot.x = Math.asin(-dy / dist);
+                            camRot.x = normalizeAngle(Math.asin(-dy / dist) + Math.PI);
                         } else {
                             flybyPhase = 'depart';
                             document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
@@ -2344,7 +2344,7 @@
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
                             camRot.y = normalizeAngle(Math.atan2(dx, -dz));
-                            camRot.x = Math.asin(-dy / dist);
+                            camRot.x = normalizeAngle(Math.asin(-dy / dist) + Math.PI);
                         }
                     }
                     
