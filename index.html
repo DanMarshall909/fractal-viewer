@@ -176,6 +176,21 @@
                 <input type="checkbox" id="animateMorph" onchange="toggleMorphAnim()">
                 <span class="value-display">Animate Morphing</span>
             </div>
+
+            <div class="control-group">
+                <label>Random Formula Generator:</label>
+                <button onclick="generateRandomFormula()" style="width: 100px;">Generate Random</button>
+                <button onclick="clearCustomFormula()" style="width: 80px; margin-left: 5px;">Clear</button>
+                <br>
+                <label>Custom Formula:</label>
+                <textarea id="customFormula" placeholder="Enter your formula (e.g., z = z^2 + c)" style="width: 100%; height: 60px; font-family: monospace; font-size: 10px; margin-top: 5px;"></textarea>
+                <br>
+                <button onclick="applyCustomFormula()" style="width: 100px; margin-top: 5px;">Apply Formula</button>
+                <span id="formulaStatus" style="margin-left: 10px; font-size: 9px;"></span>
+                <br>
+                <label>Generated Parameters:</label>
+                <div id="generatedParams" style="font-size: 9px; margin-top: 5px; max-height: 80px; overflow-y: auto; background: rgba(255,255,255,0.1); padding: 5px;"></div>
+            </div>
             
             <div class="control-group">
                 <label>Quaternion C:</label>
@@ -407,7 +422,8 @@
             <div>Status: <span id="status">Loading...</span></div>
             <div>FPS: <span id="fps">0</span></div>
             <div>Formula: <span id="currentFormula">Quaternion Julia</span></div>
-            <div>Click: FPS Mode | Drag: Look | Scroll: Zoom | WASD: Move | Shift/Ctrl: Up/Down | QE: Roll | ESC: Exit FPS | TAB: Toggle Controls</div>
+            <div>Velocity: <span id="velocity">0.00</span> | Speed: <span id="speed">0.00</span></div>
+            <div>Click: FPS Mode | WASD: Rocket Thrust | SPACE: Brake | Shift/Ctrl: Up/Down | QE: Roll | ESC: Exit FPS | TAB: Toggle Controls</div>
             <div id="error"></div>
         </div>
     </div>
@@ -428,6 +444,15 @@
         let targetFormula = 'nova3d';
         let sourcePreset = null, targetPreset = null;
         let keys = {};
+        
+        // Rocket physics variables
+        let velocity = { x: 0, y: 0, z: 0 };
+        let acceleration = { x: 0, y: 0, z: 0 };
+        let thrustPower = 0.003;  // Gentle thrust acceleration
+        let friction = 0.995;     // Space friction (very low)
+        let brakePower = 0.92;    // Brake deceleration factor
+        let maxSpeed = 1.5;       // Maximum velocity
+        let isBraking = false;
         
         // Animation range variables
         let animRanges = {
@@ -470,6 +495,11 @@
             uniform int enableMorphing;
             uniform int targetFormula;
             uniform float morphAmount;
+            uniform int useCustomFormula;
+            uniform float customParams[16]; // Array for custom formula parameters
+            uniform float customCoeffs[8];  // Coefficients for polynomial terms
+            uniform sampler2D backgroundTexture;
+            uniform int useBackgroundTexture;
             varying vec2 vUv;
             
             // 3D Noise functions for procedural texturing
@@ -721,6 +751,71 @@
                 return colorfulNoise(pos);
             }
             
+            // Night sky with NASA background or procedural stars
+            vec3 createNightSky(vec3 rayDir, vec3 camPos) {
+                if (useBackgroundTexture == 1) {
+                    // Convert 3D ray direction to spherical coordinates for texture sampling
+                    float phi = atan(rayDir.z, rayDir.x) / (2.0 * 3.14159) + 0.5;
+                    float theta = acos(rayDir.y) / 3.14159;
+                    
+                    // Sample NASA background texture
+                    vec2 uv = vec2(phi, theta);
+                    vec3 nasaBackground = texture2D(backgroundTexture, uv).rgb;
+                    
+                    // Enhance the NASA image
+                    nasaBackground = pow(nasaBackground, vec3(0.8)); // Gamma adjustment
+                    nasaBackground *= 1.5; // Brightness boost
+                    
+                    return nasaBackground;
+                } else {
+                    // Procedural night sky fallback
+                    vec3 nightColor = vec3(0.01, 0.01, 0.05);
+                    
+                    // Create stars using noise
+                    vec3 starPos = rayDir * 1000.0;
+                    float starNoise = noise3d(starPos * 150.0);
+                    float stars = smoothstep(0.95, 1.0, starNoise);
+                    
+                    // Different sized stars
+                    float bigStars = smoothstep(0.98, 1.0, noise3d(starPos * 80.0));
+                    float mediumStars = smoothstep(0.97, 1.0, noise3d(starPos * 120.0 + vec3(100.0)));
+                    
+                    // Star colors (slightly blue-shifted for realism)
+                    vec3 starColor = mix(vec3(0.8, 0.9, 1.0), vec3(1.0, 0.9, 0.7), 
+                                       noise3d(starPos * 200.0) * 0.5 + 0.5);
+                    
+                    // Add nebula using fractal noise
+                    vec3 nebulaPos = rayDir * 500.0;
+                    float nebula1 = fbm3d(nebulaPos * 0.8);
+                    float nebula2 = fbm3d(nebulaPos * 1.2 + vec3(50.0));
+                    
+                    // Nebula colors (purple, blue, red)
+                    vec3 nebulaColor1 = vec3(0.3, 0.1, 0.5) * max(0.0, nebula1 * 0.3);
+                    vec3 nebulaColor2 = vec3(0.1, 0.2, 0.4) * max(0.0, nebula2 * 0.2);  
+                    vec3 nebulaColor3 = vec3(0.4, 0.1, 0.2) * max(0.0, sin(nebula1 * 3.14159) * 0.15);
+                    
+                    // Combine colors
+                    vec3 skyColor = nightColor;
+                    skyColor += nebulaColor1 + nebulaColor2 + nebulaColor3;
+                    skyColor += starColor * (stars * 2.0 + bigStars * 3.0 + mediumStars * 1.5);
+                    
+                    // Add subtle gradient from horizon to zenith
+                    float horizon = abs(rayDir.y);
+                    skyColor = mix(skyColor, skyColor * 0.3, horizon * 0.5);
+                    
+                    return skyColor;
+                }
+            }
+            
+            // Multiple fractal instances in space
+            struct FractalInstance {
+                vec3 position;
+                float scale;
+                int formulaType;
+            };
+            
+            
+            
             // Rotation matrices
             mat3 rotateX(float a) {
                 float c = cos(a); float s = sin(a);
@@ -948,36 +1043,118 @@
                 return length(z) / length(dz);
             }
             
-            float getDistance(vec3 pos) {
-                float primaryDist;
-                if (formula == 0) primaryDist = quatJuliaDE(pos);
-                else if (formula == 1) primaryDist = mandelbulbDE(pos);
-                else if (formula == 2) primaryDist = mengerSpongeDE(pos);
-                else if (formula == 3) primaryDist = mandelboxDE(pos);
-                else if (formula == 4) primaryDist = sierpinskiDE(pos);
-                else if (formula == 5) primaryDist = burning3dDE(pos);
-                else if (formula == 6) primaryDist = tricorn3dDE(pos);
-                else if (formula == 7) primaryDist = nova3dDE(pos);
-                else primaryDist = quatJuliaDE(pos);
+            // Custom formula distance estimator
+            float customFormulaDE(vec3 pos) {
+                vec3 z = pos;
+                vec3 dz = vec3(1.0, 0.0, 0.0);
                 
-                if (enableMorphing == 1 && morphAmount > 0.0) {
-                    float targetDist;
-                    if (targetFormula == 0) targetDist = quatJuliaDE(pos);
-                    else if (targetFormula == 1) targetDist = mandelbulbDE(pos);
-                    else if (targetFormula == 2) targetDist = mengerSpongeDE(pos);
-                    else if (targetFormula == 3) targetDist = mandelboxDE(pos);
-                    else if (targetFormula == 4) targetDist = sierpinskiDE(pos);
-                    else if (targetFormula == 5) targetDist = burning3dDE(pos);
-                    else if (targetFormula == 6) targetDist = tricorn3dDE(pos);
-                    else if (targetFormula == 7) targetDist = nova3dDE(pos);
-                    else targetDist = quatJuliaDE(pos);
+                // Parameters from custom formula generation
+                float p1 = customParams[0];  // Power parameter
+                float p2 = customParams[1];  // Scale parameter
+                float p3 = customParams[2];  // Rotation parameter
+                float p4 = customParams[3];  // Distortion parameter
+                
+                // Coefficients for polynomial terms
+                float a = customCoeffs[0];   // z^n coefficient
+                float b = customCoeffs[1];   // z^(n-1) coefficient
+                float c_coeff = customCoeffs[2]; // constant coefficient
+                float d = customCoeffs[3];   // sine coefficient
+                float e = customCoeffs[4];   // cosine coefficient
+                float f = customCoeffs[5];   // tan coefficient
+                
+                for (int i = 0; i < 64; i++) {
+                    if (float(i) >= maxIter) break;
                     
-                    // Smooth blend between the two distance functions
-                    float t = smoothstep(0.0, 1.0, morphAmount);
-                    return mix(primaryDist, targetDist, t);
+                    float r = length(z);
+                    if (r > escapeRadius) break;
+                    
+                    // Store old z for derivative calculation
+                    vec3 z_old = z;
+                    
+                    // Apply custom transformation based on generated parameters
+                    // Basic polynomial: z = a*z^p1 + b*z^(p1-1) + c_coeff
+                    vec3 z_power = vec3(pow(abs(z.x), p1) * sign(z.x),
+                                       pow(abs(z.y), p1) * sign(z.y),
+                                       pow(abs(z.z), p1) * sign(z.z));
+                    
+                    vec3 z_power_minus1 = vec3(pow(abs(z.x), max(1.0, p1-1.0)) * sign(z.x),
+                                              pow(abs(z.y), max(1.0, p1-1.0)) * sign(z.y),
+                                              pow(abs(z.z), max(1.0, p1-1.0)) * sign(z.z));
+                    
+                    // Add trigonometric terms for more complex behavior
+                    vec3 trig_terms = d * sin(z * p3) + e * cos(z * p3) + f * tan(z * p2 * 0.1);
+                    
+                    // Combine terms
+                    z = a * z_power + b * z_power_minus1 + vec3(c_coeff) + trig_terms;
+                    
+                    // Add constant (quaternion c parameter)
+                    z += c.xyz * p4;
+                    
+                    // Apply distortion
+                    z = mix(z, vec3(z.y, z.z, z.x), p2 * 0.1); // Swizzle distortion
+                    
+                    // Derivative approximation for distance estimation
+                    dz = p1 * a * vec3(pow(abs(z_old.x), max(0.0, p1-1.0)) * sign(z_old.x),
+                                       pow(abs(z_old.y), max(0.0, p1-1.0)) * sign(z_old.y),
+                                       pow(abs(z_old.z), max(0.0, p1-1.0)) * sign(z_old.z)) * dz
+                       + vec3(1.0);
                 }
                 
-                return primaryDist;
+                float r = length(z);
+                return 0.5 * log(r) * r / length(dz);
+            }
+            
+            // Distance to the nearest fractal instance  
+            float getDistanceToFractals(vec3 pos) {
+                float minDist = 1000.0;
+                
+                // Define multiple fractal instances positioned in space
+                // Mandelbulb at origin
+                vec3 localPos1 = (pos - vec3(0.0, 0.0, 0.0)) / 3.0;
+                if (length(pos - vec3(0.0, 0.0, 0.0)) < 20.0) {
+                    minDist = min(minDist, mandelbulbDE(localPos1) * 3.0);
+                }
+                
+                // Quaternion Julia to the right  
+                vec3 localPos2 = (pos - vec3(50.0, 0.0, 0.0)) / 2.5;
+                if (length(pos - vec3(50.0, 0.0, 0.0)) < 15.0) {
+                    minDist = min(minDist, quatJuliaDE(localPos2) * 2.5);
+                }
+                
+                // Menger Sponge above
+                vec3 localPos3 = (pos - vec3(0.0, 40.0, 0.0)) / 4.0;
+                if (length(pos - vec3(0.0, 40.0, 0.0)) < 25.0) {
+                    minDist = min(minDist, mengerSpongeDE(localPos3) * 4.0);
+                }
+                
+                // Mandelbox to the left
+                vec3 localPos4 = (pos - vec3(-45.0, 0.0, 30.0)) / 3.5;
+                if (length(pos - vec3(-45.0, 0.0, 30.0)) < 18.0) {
+                    minDist = min(minDist, mandelboxDE(localPos4) * 3.5);
+                }
+                
+                // Sierpinski below  
+                vec3 localPos5 = (pos - vec3(20.0, -35.0, -20.0)) / 2.0;
+                if (length(pos - vec3(20.0, -35.0, -20.0)) < 12.0) {
+                    minDist = min(minDist, sierpinskiDE(localPos5) * 2.0);
+                }
+                
+                // Custom formula in the distance
+                vec3 localPos6 = (pos - vec3(-30.0, 20.0, -40.0)) / 2.8;
+                if (length(pos - vec3(-30.0, 20.0, -40.0)) < 16.0) {
+                    if (useCustomFormula == 1) {
+                        minDist = min(minDist, customFormulaDE(localPos6) * 2.8);
+                    } else {
+                        minDist = min(minDist, nova3dDE(localPos6) * 2.8);
+                    }
+                }
+                
+                return minDist;
+            }
+            
+            float getDistance(vec3 pos) {
+                // Use the multiple fractal system for space exploration
+                return getDistanceToFractals(pos);
             }
             
             vec3 getNormal(vec3 pos) {
@@ -1110,9 +1287,8 @@
                     // Distance fog
                     color = mix(color, vec3(0.0), smoothstep(20.0, 80.0, t));
                 } else {
-                    // Background gradient
-                    float bg = length(uv) * 0.5;
-                    color = mix(vec3(0.05, 0.05, 0.15), vec3(0.0), bg);
+                    // Night sky with stars
+                    color = createNightSky(rd, camPos);
                 }
                 
                 // Gamma correction
@@ -1176,7 +1352,12 @@
                     textureType: { value: 0 },
                     enableMorphing: { value: 0 },
                     targetFormula: { value: 7 },
-                    morphAmount: { value: 0.0 }
+                    morphAmount: { value: 0.0 },
+                    useCustomFormula: { value: 0 },
+                    customParams: { value: new Array(16).fill(0.0) },
+                    customCoeffs: { value: new Array(8).fill(0.0) },
+                    backgroundTexture: { value: null },
+                    useBackgroundTexture: { value: 0 }
                 };
                 
                 material = new THREE.ShaderMaterial({
@@ -1205,6 +1386,9 @@
                 // Apply saved settings after initialization
                 loadCurrentSettings();
                 
+                // Load NASA background texture
+                loadNASABackground();
+                
                 animate();
                 
             } catch (error) {
@@ -1212,6 +1396,96 @@
                 document.getElementById('error').textContent = error.message;
                 console.error('Init error:', error);
             }
+        }
+        
+        function loadNASABackground() {
+            // Create a procedural space texture as fallback (no CORS issues)
+            createProceduralSpaceBackground();
+        }
+        
+        function createProceduralSpaceBackground() {
+            // Create a canvas for procedural star field
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            
+            // Create space background
+            const gradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 0, 
+                                                    canvas.width/2, canvas.height/2, canvas.width/2);
+            gradient.addColorStop(0, '#000814');
+            gradient.addColorStop(0.5, '#001122');
+            gradient.addColorStop(1, '#000000');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Add stars
+            for (let i = 0; i < 3000; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = Math.random() * 2;
+                const brightness = Math.random();
+                
+                ctx.fillStyle = `rgba(255, 255, 255, ${brightness})`;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Add larger bright stars
+            for (let i = 0; i < 100; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = 2 + Math.random() * 4;
+                
+                // Star glow
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
+                gradient.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+                gradient.addColorStop(0.1, 'rgba(200, 220, 255, 0.6)');
+                gradient.addColorStop(1, 'rgba(100, 150, 255, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(x, y, size * 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Add nebula
+            for (let i = 0; i < 20; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = 50 + Math.random() * 200;
+                
+                const colors = [
+                    'rgba(138, 43, 226, 0.15)',  // Purple
+                    'rgba(25, 25, 112, 0.15)',   // Navy
+                    'rgba(220, 20, 60, 0.15)',   // Crimson
+                    'rgba(0, 206, 209, 0.15)'    // Cyan
+                ];
+                
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, size);
+                gradient.addColorStop(0, colors[Math.floor(Math.random() * colors.length)]);
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            // Create texture from canvas
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.ClampToEdgeWrapping;
+            texture.minFilter = THREE.LinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+            
+            uniforms.backgroundTexture.value = texture;
+            uniforms.useBackgroundTexture.value = 1;
+            
+            console.log('Procedural space background created');
+            document.getElementById('status').textContent = 'Deep space environment ready - Rocket systems online!';
         }
         
         function setupControls() {
@@ -1547,8 +1821,7 @@
             try {
                 uniforms.time.value += 0.016;
                 
-                // Handle camera-relative movement (FPS-style)
-                let moveSpeed = 0.1;
+                // Handle rocket propulsion physics
                 let needsUpdate = false;
                 
                 // Calculate forward, right, and up vectors based on camera rotation
@@ -1578,39 +1851,87 @@
                     z: -cosY * sinX
                 };
                 
-                // Movement controls (camera-relative) - increased bounds to reduce clipping
-                if (keys['w']) { // Forward
-                    camPos.x = Math.max(-50, Math.min(50, camPos.x + forward.x * moveSpeed));
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y + forward.y * moveSpeed));
-                    camPos.z = Math.max(-50, Math.min(50, camPos.z + forward.z * moveSpeed));
+                // Reset acceleration each frame
+                acceleration.x = 0;
+                acceleration.y = 0;
+                acceleration.z = 0;
+                
+                // Rocket thrust controls (apply acceleration in camera-relative directions)
+                if (keys['w']) { // Forward thrust
+                    acceleration.x += forward.x * thrustPower;
+                    acceleration.y += forward.y * thrustPower;
+                    acceleration.z += forward.z * thrustPower;
+                }
+                if (keys['s']) { // Backward thrust
+                    acceleration.x -= forward.x * thrustPower;
+                    acceleration.y -= forward.y * thrustPower;
+                    acceleration.z -= forward.z * thrustPower;
+                }
+                if (keys['a']) { // Left thrust
+                    acceleration.x -= right.x * thrustPower;
+                    acceleration.y -= right.y * thrustPower;
+                    acceleration.z -= right.z * thrustPower;
+                }
+                if (keys['d']) { // Right thrust
+                    acceleration.x += right.x * thrustPower;
+                    acceleration.y += right.y * thrustPower;
+                    acceleration.z += right.z * thrustPower;
+                }
+                if (keys['shift']) { // Up thrust (world Y)
+                    acceleration.y += thrustPower;
+                }
+                if (keys['control']) { // Down thrust (world Y)
+                    acceleration.y -= thrustPower;
+                }
+                
+                // Space brake system
+                if (keys[' ']) { // Spacebar for brakes
+                    isBraking = true;
+                    velocity.x *= brakePower;
+                    velocity.y *= brakePower;
+                    velocity.z *= brakePower;
+                } else {
+                    isBraking = false;
+                }
+                
+                // Apply acceleration to velocity
+                velocity.x += acceleration.x;
+                velocity.y += acceleration.y;
+                velocity.z += acceleration.z;
+                
+                // Apply space friction (very minimal)
+                if (!isBraking) {
+                    velocity.x *= friction;
+                    velocity.y *= friction;
+                    velocity.z *= friction;
+                }
+                
+                // Limit maximum speed
+                const currentSpeed = Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
+                if (currentSpeed > maxSpeed) {
+                    const scale = maxSpeed / currentSpeed;
+                    velocity.x *= scale;
+                    velocity.y *= scale;
+                    velocity.z *= scale;
+                }
+                
+                // Apply velocity to position
+                const newPosX = Math.max(-100, Math.min(100, camPos.x + velocity.x));
+                const newPosY = Math.max(-100, Math.min(100, camPos.y + velocity.y));
+                const newPosZ = Math.max(-100, Math.min(100, camPos.z + velocity.z));
+                
+                // Check if position changed
+                if (newPosX !== camPos.x || newPosY !== camPos.y || newPosZ !== camPos.z) {
+                    camPos.x = newPosX;
+                    camPos.y = newPosY;
+                    camPos.z = newPosZ;
                     needsUpdate = true;
                 }
-                if (keys['s']) { // Backward
-                    camPos.x = Math.max(-50, Math.min(50, camPos.x - forward.x * moveSpeed));
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y - forward.y * moveSpeed));
-                    camPos.z = Math.max(-50, Math.min(50, camPos.z - forward.z * moveSpeed));
-                    needsUpdate = true;
-                }
-                if (keys['a']) { // Strafe left
-                    camPos.x = Math.max(-50, Math.min(50, camPos.x - right.x * moveSpeed));
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y - right.y * moveSpeed));
-                    camPos.z = Math.max(-50, Math.min(50, camPos.z - right.z * moveSpeed));
-                    needsUpdate = true;
-                }
-                if (keys['d']) { // Strafe right
-                    camPos.x = Math.max(-50, Math.min(50, camPos.x + right.x * moveSpeed));
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y + right.y * moveSpeed));
-                    camPos.z = Math.max(-50, Math.min(50, camPos.z + right.z * moveSpeed));
-                    needsUpdate = true;
-                }
-                if (keys['shift']) { // Move up (world Y)
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y + moveSpeed));
-                    needsUpdate = true;
-                }
-                if (keys['control']) { // Move down (world Y)
-                    camPos.y = Math.max(-50, Math.min(50, camPos.y - moveSpeed));
-                    needsUpdate = true;
-                }
+                
+                // Update velocity and speed display
+                const speed = Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
+                document.getElementById('velocity').textContent = `${velocity.x.toFixed(2)}, ${velocity.y.toFixed(2)}, ${velocity.z.toFixed(2)}`;
+                document.getElementById('speed').textContent = speed.toFixed(2);
                 
                 // Roll controls
                 if (keys['q']) { // Roll left
@@ -2409,6 +2730,172 @@
             
             if (hasNewPresets) {
                 localStorage.setItem('fractalPresets', JSON.stringify(existingPresets));
+            }
+        }
+        
+        // Random Formula Generator System
+        function generateRandomFormula() {
+            // Generate random parameters
+            const params = {
+                power: 1.5 + Math.random() * 3.5,  // 1.5 to 5.0
+                scale: 0.5 + Math.random() * 1.5,  // 0.5 to 2.0
+                rotation: Math.random() * Math.PI * 2,  // 0 to 2π
+                distortion: Math.random() * 0.8    // 0 to 0.8
+            };
+            
+            // Generate random coefficients
+            const coeffs = {
+                a: 0.5 + Math.random() * 1.5,     // Main power coefficient
+                b: -0.5 + Math.random(),          // Secondary coefficient
+                c: -0.2 + Math.random() * 0.4,    // Constant term
+                d: Math.random() * 0.5,           // Sine coefficient
+                e: Math.random() * 0.5,           // Cosine coefficient
+                f: Math.random() * 0.1            // Tan coefficient
+            };
+            
+            // Generate human-readable formula description
+            const formulaText = generateFormulaText(params, coeffs);
+            
+            // Update UI
+            document.getElementById('customFormula').value = formulaText;
+            
+            // Display generated parameters
+            const paramDiv = document.getElementById('generatedParams');
+            paramDiv.innerHTML = `
+                <strong>Parameters:</strong><br>
+                Power: ${params.power.toFixed(2)}<br>
+                Scale: ${params.scale.toFixed(2)}<br>
+                Rotation: ${params.rotation.toFixed(2)}<br>
+                Distortion: ${params.distortion.toFixed(2)}<br>
+                <strong>Coefficients:</strong><br>
+                A: ${coeffs.a.toFixed(2)}, B: ${coeffs.b.toFixed(2)}, C: ${coeffs.c.toFixed(2)}<br>
+                D: ${coeffs.d.toFixed(2)}, E: ${coeffs.e.toFixed(2)}, F: ${coeffs.f.toFixed(2)}
+            `;
+            
+            // Apply the formula immediately
+            applyGeneratedFormula(params, coeffs);
+            
+            document.getElementById('formulaStatus').textContent = 'Random formula generated!';
+            document.getElementById('formulaStatus').style.color = '#4CAF50';
+        }
+        
+        function generateFormulaText(params, coeffs) {
+            const p = params.power.toFixed(1);
+            const powerTerm = coeffs.a >= 0 ? `${coeffs.a.toFixed(2)}*z^${p}` : `${coeffs.a.toFixed(2)}*z^${p}`;
+            const linearTerm = coeffs.b >= 0 ? ` + ${coeffs.b.toFixed(2)}*z` : ` ${coeffs.b.toFixed(2)}*z`;
+            const constTerm = coeffs.c >= 0 ? ` + ${coeffs.c.toFixed(2)}` : ` ${coeffs.c.toFixed(2)}`;
+            const sineTerm = coeffs.d > 0.01 ? ` + ${coeffs.d.toFixed(2)}*sin(z*${params.rotation.toFixed(1)})` : '';
+            const cosTerm = coeffs.e > 0.01 ? ` + ${coeffs.e.toFixed(2)}*cos(z*${params.rotation.toFixed(1)})` : '';
+            const tanTerm = coeffs.f > 0.01 ? ` + ${coeffs.f.toFixed(2)}*tan(z*${params.scale.toFixed(1)})` : '';
+            
+            return `z = ${powerTerm}${linearTerm}${constTerm}${sineTerm}${cosTerm}${tanTerm} + c*${params.distortion.toFixed(2)}`;
+        }
+        
+        function applyGeneratedFormula(params, coeffs) {
+            if (!uniforms) return;
+            
+            // Update custom parameters
+            uniforms.customParams.value[0] = params.power;
+            uniforms.customParams.value[1] = params.scale;
+            uniforms.customParams.value[2] = params.rotation;
+            uniforms.customParams.value[3] = params.distortion;
+            
+            // Update coefficients
+            uniforms.customCoeffs.value[0] = coeffs.a;
+            uniforms.customCoeffs.value[1] = coeffs.b;
+            uniforms.customCoeffs.value[2] = coeffs.c;
+            uniforms.customCoeffs.value[3] = coeffs.d;
+            uniforms.customCoeffs.value[4] = coeffs.e;
+            uniforms.customCoeffs.value[5] = coeffs.f;
+            
+            // Enable custom formula
+            uniforms.useCustomFormula.value = 1;
+            
+            // Update formula display
+            document.getElementById('currentFormula').textContent = 'Custom Generated Formula';
+        }
+        
+        function applyCustomFormula() {
+            const formulaText = document.getElementById('customFormula').value.trim();
+            
+            if (!formulaText) {
+                document.getElementById('formulaStatus').textContent = 'Please enter a formula';
+                document.getElementById('formulaStatus').style.color = '#f44336';
+                return;
+            }
+            
+            try {
+                // Parse the custom formula (simplified parser)
+                const parsed = parseCustomFormula(formulaText);
+                
+                if (parsed) {
+                    applyGeneratedFormula(parsed.params, parsed.coeffs);
+                    document.getElementById('formulaStatus').textContent = 'Custom formula applied!';
+                    document.getElementById('formulaStatus').style.color = '#4CAF50';
+                    
+                    // Update parameter display
+                    const paramDiv = document.getElementById('generatedParams');
+                    paramDiv.innerHTML = `
+                        <strong>Parsed Formula:</strong><br>
+                        ${formulaText}<br>
+                        <strong>Extracted Parameters:</strong><br>
+                        Power: ${parsed.params.power.toFixed(2)}<br>
+                        Scale: ${parsed.params.scale.toFixed(2)}<br>
+                        See coefficients in shader
+                    `;
+                } else {
+                    throw new Error('Could not parse formula');
+                }
+            } catch (error) {
+                document.getElementById('formulaStatus').textContent = 'Parse error: ' + error.message;
+                document.getElementById('formulaStatus').style.color = '#f44336';
+            }
+        }
+        
+        function parseCustomFormula(formulaText) {
+            // Simplified formula parser - extracts basic patterns
+            const powerMatch = formulaText.match(/z\^([\d.]+)/);
+            const scaleMatch = formulaText.match(/\*?([\d.]+)\*?sin|cos|tan/);
+            
+            // Default parameters
+            const params = {
+                power: powerMatch ? parseFloat(powerMatch[1]) : 2.0,
+                scale: scaleMatch ? parseFloat(scaleMatch[1]) : 1.0,
+                rotation: Math.PI * 0.5,
+                distortion: 0.5
+            };
+            
+            // Extract coefficients from formula
+            const coeffs = {
+                a: 1.0,  // Default main coefficient
+                b: formulaText.includes('*z') ? 0.1 : 0.0,
+                c: formulaText.includes('+') && formulaText.includes('c') ? 0.1 : 0.0,
+                d: formulaText.includes('sin') ? 0.3 : 0.0,
+                e: formulaText.includes('cos') ? 0.3 : 0.0,
+                f: formulaText.includes('tan') ? 0.1 : 0.0
+            };
+            
+            // Try to extract numerical coefficients
+            const coeffMatches = formulaText.match(/([\d.]+)\*/g);
+            if (coeffMatches && coeffMatches.length > 0) {
+                coeffs.a = parseFloat(coeffMatches[0].replace('*', ''));
+                if (coeffMatches.length > 1) {
+                    coeffs.b = parseFloat(coeffMatches[1].replace('*', ''));
+                }
+            }
+            
+            return { params, coeffs };
+        }
+        
+        function clearCustomFormula() {
+            document.getElementById('customFormula').value = '';
+            document.getElementById('generatedParams').innerHTML = '';
+            document.getElementById('formulaStatus').textContent = '';
+            
+            // Disable custom formula
+            if (uniforms) {
+                uniforms.useCustomFormula.value = 0;
+                document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
             }
         }
 
