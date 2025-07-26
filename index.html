@@ -492,15 +492,63 @@
         let orbitSpeed = 0.5;     // Orbital speed multiplier
         let flybyStartPos = { x: 0, y: 0, z: 0 };  // Starting position for flyby
         
-        // Fractal world definitions (matching shader positions)
-        const fractalWorlds = [
-            { name: "Mandelbulb", pos: { x: 0, y: 0, z: 0 }, radius: 20, scale: 3.0, mass: 50 },
-            { name: "Quaternion Julia", pos: { x: 50, y: 0, z: 0 }, radius: 15, scale: 2.5, mass: 35 },
-            { name: "Menger Sponge", pos: { x: 0, y: 40, z: 0 }, radius: 25, scale: 4.0, mass: 60 },
-            { name: "Mandelbox", pos: { x: -45, y: 0, z: 30 }, radius: 18, scale: 3.5, mass: 40 },
-            { name: "Sierpinski", pos: { x: 20, y: -35, z: -20 }, radius: 12, scale: 2.0, mass: 25 },
-            { name: "Custom/Nova", pos: { x: -30, y: 20, z: -40 }, radius: 16, scale: 2.8, mass: 30 }
-        ];
+        // Generate infinite fractal worlds scattered throughout space
+        let fractalWorlds = [];
+        
+        function generateFractalWorlds() {
+            const types = [
+                { name: "Mandelbulb", formula: "mandelbulb", baseRadius: 20, baseScale: 3.0, baseMass: 50 },
+                { name: "Quaternion Julia", formula: "quatjulia", baseRadius: 15, baseScale: 2.5, baseMass: 35 },
+                { name: "Menger Sponge", formula: "menger", baseRadius: 25, baseScale: 4.0, baseMass: 60 },
+                { name: "Mandelbox", formula: "mandelbox", baseRadius: 18, baseScale: 3.5, baseMass: 40 },
+                { name: "Sierpinski", formula: "sierpinski", baseRadius: 12, baseScale: 2.0, baseMass: 25 },
+                { name: "Nova 3D", formula: "nova3d", baseRadius: 16, baseScale: 2.8, baseMass: 30 },
+                { name: "Burning Ship", formula: "burning3d", baseRadius: 14, baseScale: 2.3, baseMass: 28 },
+                { name: "Tricorn", formula: "tricorn3d", baseRadius: 17, baseScale: 3.2, baseMass: 38 }
+            ];
+            
+            fractalWorlds = [];
+            
+            // Generate fractals in a 3D grid with random variations
+            const gridSize = 8;  // 8x8x8 = 512 fractals
+            const spacing = 100;  // Distance between grid points
+            
+            for (let x = -gridSize; x <= gridSize; x++) {
+                for (let y = -gridSize; y <= gridSize; y++) {
+                    for (let z = -gridSize; z <= gridSize; z++) {
+                        // Skip some positions to create variety
+                        if (Math.random() < 0.3) continue;  // 70% density
+                        
+                        const typeIndex = Math.floor(Math.random() * types.length);
+                        const type = types[typeIndex];
+                        
+                        // Add random offset to grid position
+                        const offsetX = (Math.random() - 0.5) * spacing * 0.8;
+                        const offsetY = (Math.random() - 0.5) * spacing * 0.8;
+                        const offsetZ = (Math.random() - 0.5) * spacing * 0.8;
+                        
+                        // Random scale variation
+                        const scaleVariation = 0.5 + Math.random() * 1.5;  // 0.5x to 2x
+                        
+                        fractalWorlds.push({
+                            name: `${type.name} ${fractalWorlds.length + 1}`,
+                            formula: type.formula,
+                            pos: {
+                                x: x * spacing + offsetX,
+                                y: y * spacing + offsetY,
+                                z: z * spacing + offsetZ
+                            },
+                            radius: type.baseRadius * scaleVariation,
+                            scale: type.baseScale * scaleVariation,
+                            mass: type.baseMass * scaleVariation,
+                            typeIndex: typeIndex
+                        });
+                    }
+                }
+            }
+            
+            console.log(`Generated ${fractalWorlds.length} fractal worlds`);
+        }
         
         // Initialize massive objects for gravity simulation
         function initGravitySources() {
@@ -516,6 +564,41 @@
             while (angle > Math.PI * 2) angle -= Math.PI * 2;
             while (angle < 0) angle += Math.PI * 2;
             return angle;
+        }
+        
+        // Find closest fractal to camera position
+        function findClosestFractal() {
+            if (fractalWorlds.length === 0) return null;
+            
+            let closestWorld = null;
+            let closestDistance = Infinity;
+            
+            for (let world of fractalWorlds) {
+                const dx = world.pos.x - camPos.x;
+                const dy = world.pos.y - camPos.y;
+                const dz = world.pos.z - camPos.z;
+                const distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestWorld = world;
+                }
+            }
+            
+            return { world: closestWorld, distance: closestDistance };
+        }
+        
+        // Auto-point camera at target
+        function pointCameraAt(targetPos) {
+            const dx = targetPos.x - camPos.x;
+            const dy = targetPos.y - camPos.y;
+            const dz = targetPos.z - camPos.z;
+            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            
+            if (dist > 0.001) {  // Avoid division by zero
+                camRot.y = normalizeAngle(Math.atan2(dx, -dz));
+                camRot.x = normalizeAngle(Math.asin(-dy / dist) + Math.PI);
+            }
         }
         
         // Animation range variables
@@ -547,6 +630,9 @@
             uniform float escapeRadius;
             uniform vec3 camPos;
             uniform vec3 camRot;
+            uniform vec3 closestFractalPos;
+            uniform float closestFractalRadius;
+            uniform float closestFractalScale;
             uniform int formula;
             uniform float raySteps;
             uniform float detail;
@@ -1376,44 +1462,50 @@
             float getDistanceToFractals(vec3 pos) {
                 float minDist = 1000.0;
                 
-                // Define multiple fractal instances positioned in space
-                // Mandelbulb at origin
-                vec3 localPos1 = (pos - vec3(0.0, 0.0, 0.0)) / 3.0;
-                if (length(pos - vec3(0.0, 0.0, 0.0)) < 20.0) {
-                    minDist = min(minDist, mandelbulbDE(localPos1) * 3.0);
+                // Render closest fractal with full detail at its position
+                vec3 closestPos = camPos + vec3(0.0, 0.0, -100.0); // Default position if none set
+                float closestRadius = 20.0;
+                float closestScale = 3.0;
+                
+                // Use uniforms for closest fractal position (updated from JavaScript)
+                closestPos = vec3(closestFractalPos.x, closestFractalPos.y, closestFractalPos.z);
+                closestRadius = closestFractalRadius;
+                closestScale = closestFractalScale;
+                
+                // Calculate distance to closest fractal
+                float distToClosest = length(pos - closestPos);
+                if (distToClosest < closestRadius) {
+                    vec3 localPos = (pos - closestPos) / closestScale;
+                    float fractalDist = getFractalDistance(localPos) * closestScale;
+                    minDist = min(minDist, fractalDist);
                 }
                 
-                // Quaternion Julia to the right  
-                vec3 localPos2 = (pos - vec3(50.0, 0.0, 0.0)) / 2.5;
-                if (length(pos - vec3(50.0, 0.0, 0.0)) < 15.0) {
-                    minDist = min(minDist, quatJuliaDE(localPos2) * 2.5);
-                }
-                
-                // Menger Sponge above
-                vec3 localPos3 = (pos - vec3(0.0, 40.0, 0.0)) / 4.0;
-                if (length(pos - vec3(0.0, 40.0, 0.0)) < 25.0) {
-                    minDist = min(minDist, mengerSpongeDE(localPos3) * 4.0);
-                }
-                
-                // Mandelbox to the left
-                vec3 localPos4 = (pos - vec3(-45.0, 0.0, 30.0)) / 3.5;
-                if (length(pos - vec3(-45.0, 0.0, 30.0)) < 18.0) {
-                    minDist = min(minDist, mandelboxDE(localPos4) * 3.5);
-                }
-                
-                // Sierpinski below  
-                vec3 localPos5 = (pos - vec3(20.0, -35.0, -20.0)) / 2.0;
-                if (length(pos - vec3(20.0, -35.0, -20.0)) < 12.0) {
-                    minDist = min(minDist, sierpinskiDE(localPos5) * 2.0);
-                }
-                
-                // Custom formula in the distance
-                vec3 localPos6 = (pos - vec3(-30.0, 20.0, -40.0)) / 2.8;
-                if (length(pos - vec3(-30.0, 20.0, -40.0)) < 16.0) {
-                    if (useCustomFormula == 1) {
-                        minDist = min(minDist, customFormulaDE(localPos6) * 2.8);
-                    } else {
-                        minDist = min(minDist, nova3dDE(localPos6) * 2.8);
+                // Add simple sphere markers for distant fractals (level-of-detail)
+                // Generate procedural fractal positions for infinite field
+                for (int gridX = -2; gridX <= 2; gridX++) {
+                    for (int gridY = -2; gridY <= 2; gridY++) {
+                        for (int gridZ = -2; gridZ <= 2; gridZ++) {
+                            vec3 gridPos = vec3(float(gridX), float(gridY), float(gridZ)) * 100.0;
+                            
+                            // Add some noise to grid positions
+                            vec3 noise = vec3(
+                                sin(float(gridX) * 1.7 + float(gridY) * 2.3) * 40.0,
+                                sin(float(gridY) * 1.9 + float(gridZ) * 2.1) * 40.0,
+                                sin(float(gridZ) * 2.1 + float(gridX) * 1.7) * 40.0
+                            );
+                            vec3 fractalPos = gridPos + noise + camPos;
+                            
+                            // Skip if this is the closest fractal (already rendered in detail)
+                            if (length(fractalPos - closestPos) < 50.0) continue;
+                            
+                            float distToGrid = length(pos - fractalPos);
+                            
+                            // Show as simple sphere at distance
+                            if (distToGrid > 200.0) {
+                                float sphereRadius = 15.0 + sin(float(gridX + gridY + gridZ)) * 5.0;
+                                minDist = min(minDist, distToGrid - sphereRadius);
+                            }
+                        }
                     }
                 }
                 
@@ -1609,6 +1701,9 @@
                     escapeRadius: { value: 4.0 },
                     camPos: { value: new THREE.Vector3(0, 0, 3) },
                     camRot: { value: new THREE.Vector3(0.3, 0, 0) },
+                    closestFractalPos: { value: new THREE.Vector3(0, 0, -100) },
+                    closestFractalRadius: { value: 20.0 },
+                    closestFractalScale: { value: 3.0 },
                     formula: { value: 1 },
                     raySteps: { value: 128.0 },
                     detail: { value: 0.001 },
@@ -2352,9 +2447,9 @@
                 } else {
                     // Normal manual flight mode
                     // Apply velocity to position
-                    const newPosX = Math.max(-100, Math.min(100, camPos.x + velocity.x));
-                    const newPosY = Math.max(-100, Math.min(100, camPos.y + velocity.y));
-                    const newPosZ = Math.max(-100, Math.min(100, camPos.z + velocity.z));
+                    const newPosX = Math.max(-2000, Math.min(2000, camPos.x + velocity.x));  // Expanded bounds for infinite space
+                    const newPosY = Math.max(-2000, Math.min(2000, camPos.y + velocity.y));
+                    const newPosZ = Math.max(-2000, Math.min(2000, camPos.z + velocity.z));
                     
                     // Check if position changed
                     if (newPosX !== camPos.x || newPosY !== camPos.y || newPosZ !== camPos.z) {
@@ -2362,6 +2457,33 @@
                         camPos.y = newPosY;
                         camPos.z = newPosZ;
                         needsUpdate = true;
+                        
+                        // Auto-point camera at closest fractal during manual flight
+                        const closest = findClosestFractal();
+                        if (closest && closest.world) {
+                            pointCameraAt(closest.world.pos);
+                            
+                            // Update shader uniforms for closest fractal
+                            uniforms.closestFractalPos.value.set(
+                                closest.world.pos.x, 
+                                closest.world.pos.y, 
+                                closest.world.pos.z
+                            );
+                            uniforms.closestFractalRadius.value = closest.world.radius;
+                            uniforms.closestFractalScale.value = closest.world.scale;
+                            
+                            // Update current fractal formula to match closest one
+                            if (closest.world.formula !== currentFormula) {
+                                currentFormula = closest.world.formula;
+                                uniforms.formula.value = formulaIds[currentFormula];
+                                document.getElementById('formulaSelect').value = currentFormula;
+                                document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+                            }
+                            
+                            // Update UI to show current target
+                            document.getElementById('flybyTargetName').textContent = closest.world.name;
+                            document.getElementById('flybyPhaseDisplay').textContent = `Distance: ${closest.distance.toFixed(1)}`;
+                        }
                     }
                 }
                 
@@ -3390,6 +3512,7 @@
         window.addEventListener('load', () => {
             loadCurrentSettings(); // Load settings first
             addDefaultPresets(); // Add default presets
+            generateFractalWorlds(); // Generate infinite fractal field
             initGravitySources(); // Initialize gravity system
             init();
             updatePresetList();
