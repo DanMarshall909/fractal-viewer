@@ -252,11 +252,11 @@
                 <input type="range" id="camRotX" min="-3.14159" max="3.14159" value="0.3" step="0.01" style="width: 60px;">
                 <span class="value-display" id="camRotXValue">0.30</span>
                 <label style="font-size: 9px;">Y:</label>
-                <input type="range" id="camRotY" min="-3.14159" max="3.14159" value="0" step="0.01" style="width: 60px;">
+                <input type="range" id="camRotY" min="0" max="6.28318" value="0" step="0.01" style="width: 60px;">
                 <span class="value-display" id="camRotYValue">0.00</span>
                 <br>
                 <label style="font-size: 9px;">Z:</label>
-                <input type="range" id="camRotZ" min="-3.14159" max="3.14159" value="0" step="0.01" style="width: 60px;">
+                <input type="range" id="camRotZ" min="0" max="6.28318" value="0" step="0.01" style="width: 60px;">
                 <span class="value-display" id="camRotZValue">0.00</span>
                 <button onclick="resetCameraRotation()" style="margin-left: 10px;">Reset Rot</button>
             </div>
@@ -509,6 +509,13 @@
                 mass: world.mass,
                 radius: world.radius
             }));
+        }
+        
+        // Normalize angle to 0-2π range
+        function normalizeAngle(angle) {
+            while (angle > Math.PI * 2) angle -= Math.PI * 2;
+            while (angle < 0) angle += Math.PI * 2;
+            return angle;
         }
         
         // Animation range variables
@@ -1903,6 +1910,9 @@
                 const sensitivity = 0.002;
                 camRot.y += dx * sensitivity;
                 camRot.x += dy * sensitivity;
+                
+                // Normalize Y rotation to 0-2π range, constrain X to -π/2 to π/2
+                camRot.y = normalizeAngle(camRot.y);
                 camRot.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, camRot.x));
                 
                 uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
@@ -2030,8 +2040,8 @@
             camPos.y = parseFloat(document.getElementById('camPosY').value);
             camPos.z = parseFloat(document.getElementById('camPosZ').value);
             camRot.x = parseFloat(document.getElementById('camRotX').value);
-            camRot.y = parseFloat(document.getElementById('camRotY').value);
-            camRot.z = parseFloat(document.getElementById('camRotZ').value);
+            camRot.y = normalizeAngle(parseFloat(document.getElementById('camRotY').value));
+            camRot.z = normalizeAngle(parseFloat(document.getElementById('camRotZ').value));
             
             uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
             uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
@@ -2257,7 +2267,7 @@
                             const dz = currentWorld.pos.z - camPos.z;
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
-                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.y = normalizeAngle(Math.atan2(dx, -dz));
                             camRot.x = Math.asin(-dy / dist);
                         } else {
                             flybyPhase = 'orbit';
@@ -2283,7 +2293,7 @@
                             const dz = currentWorld.pos.z - camPos.z;
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
-                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.y = normalizeAngle(Math.atan2(dx, -dz));
                             camRot.x = Math.asin(-dy / dist);
                         } else {
                             flybyPhase = 'depart';
@@ -2333,7 +2343,7 @@
                             const dz = nextWorld.pos.z - camPos.z;
                             const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
                             
-                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.y = normalizeAngle(Math.atan2(dx, -dz));
                             camRot.x = Math.asin(-dy / dist);
                         }
                     }
@@ -2364,11 +2374,13 @@
                 // Roll controls (only during manual flight)
                 if (!autoFlyby) {
                     if (keys['q']) { // Roll left
-                        camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z - 0.02));
+                        camRot.z -= 0.02;
+                        camRot.z = normalizeAngle(camRot.z);
                         needsUpdate = true;
                     }
                     if (keys['e']) { // Roll right
-                        camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z + 0.02));
+                        camRot.z += 0.02;
+                        camRot.z = normalizeAngle(camRot.z);
                         needsUpdate = true;
                     }
                 }
@@ -2392,6 +2404,7 @@
                 
                 if (autoRotating && uniforms && uniforms.camRot && !autoFlyby) {
                     camRot.y += animRanges.rotateSpeed;
+                    camRot.y = normalizeAngle(camRot.y);
                     uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
                     document.getElementById('camRotY').value = camRot.y;
                     updateCameraDisplayValues();
@@ -2461,6 +2474,7 @@
                     camPos.y = Math.cos(t * 0.15) * 1.5;
                     camRot.x = 0.3 + Math.sin(t * 0.4) * 0.5;
                     camRot.y += Math.sin(t * 0.3) * 0.01;
+                    camRot.y = normalizeAngle(camRot.y);
                     camRot.z = Math.sin(t * 0.25) * 0.3;
                     
                     if (uniforms.camPos) uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
