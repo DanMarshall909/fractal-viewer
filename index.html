@@ -117,7 +117,7 @@
                 <label>3D Fractal Type:</label>
                 <select id="formulaSelect">
                     <option value="quatjulia">Quaternion Julia</option>
-                    <option value="mandelbulb">Mandelbulb</option>
+                    <option value="mandelbulb" selected>Mandelbulb</option>
                     <option value="menger">Menger Sponge</option>
                     <option value="mandelbox">Mandelbox</option>
                     <option value="sierpinski">Sierpinski Tetrahedron</option>
@@ -180,11 +180,35 @@
             </div>
             
             <div class="control-group">
+                <label>Presets:</label>
+                <input type="text" id="presetName" placeholder="Preset name" style="width: 100px;">
+                <button onclick="savePreset()">Save</button>
+                <button onclick="loadPreset()">Load</button>
+                <select id="presetList" style="width: 100px;">
+                    <option value="">Select preset...</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
                 <label>Lighting:</label>
                 <input type="range" id="ambient" min="0" max="1" value="0.3" step="0.1">
                 <span class="value-display">Ambient</span>
                 <input type="range" id="diffuse" min="0" max="2" value="0.7" step="0.1">
                 <span class="value-display">Diffuse</span>
+            </div>
+            
+            <div class="control-group">
+                <label>3D Texture:</label>
+                <input type="checkbox" id="useTexture">
+                <span class="value-display">Enable</span>
+                <br>
+                <label>Texture Scale:</label>
+                <input type="range" id="textureScale" min="0.1" max="10" value="2" step="0.1">
+                <span class="value-display" id="textureScaleValue">2.0</span>
+                <br>
+                <label>Texture Intensity:</label>
+                <input type="range" id="textureIntensity" min="0" max="100" value="5" step="1">
+                <span class="value-display" id="textureIntensityValue">5</span>
             </div>
         </div>
         
@@ -205,7 +229,7 @@
         let mouseX = 0, mouseY = 0, isDragging = false;
         let rotX = 0.3, rotY = 0.0;
         let frameCount = 0, lastTime = Date.now();
-        let currentFormula = 'quatjulia';
+        let currentFormula = 'mandelbulb';
         let keys = {};
         
         const vertexShader = `
@@ -232,7 +256,77 @@
             uniform float detail;
             uniform float ambient;
             uniform float diffuse;
+            uniform float textureScale;
+            uniform float textureIntensity;
+            uniform int useTexture;
             varying vec2 vUv;
+            
+            // 3D Noise functions for procedural texturing
+            vec3 hash3(vec3 p) {
+                p = vec3(dot(p, vec3(127.1, 311.7, 74.7)),
+                        dot(p, vec3(269.5, 183.3, 246.1)),
+                        dot(p, vec3(113.5, 271.9, 124.6)));
+                return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+            }
+            
+            float noise3d(vec3 p) {
+                vec3 i = floor(p);
+                vec3 f = fract(p);
+                vec3 u = f * f * (3.0 - 2.0 * f);
+                
+                return mix(mix(mix(dot(hash3(i + vec3(0.0, 0.0, 0.0)), f - vec3(0.0, 0.0, 0.0)),
+                                  dot(hash3(i + vec3(1.0, 0.0, 0.0)), f - vec3(1.0, 0.0, 0.0)), u.x),
+                              mix(dot(hash3(i + vec3(0.0, 1.0, 0.0)), f - vec3(0.0, 1.0, 0.0)),
+                                  dot(hash3(i + vec3(1.0, 1.0, 0.0)), f - vec3(1.0, 1.0, 0.0)), u.x), u.y),
+                          mix(mix(dot(hash3(i + vec3(0.0, 0.0, 1.0)), f - vec3(0.0, 0.0, 1.0)),
+                                  dot(hash3(i + vec3(1.0, 0.0, 1.0)), f - vec3(1.0, 0.0, 1.0)), u.x),
+                              mix(dot(hash3(i + vec3(0.0, 1.0, 1.0)), f - vec3(0.0, 1.0, 1.0)),
+                                  dot(hash3(i + vec3(1.0, 1.0, 1.0)), f - vec3(1.0, 1.0, 1.0)), u.x), u.y), u.z);
+            }
+            
+            float fbm3d(vec3 p) {
+                float value = 0.0;
+                float amplitude = 0.5;
+                float frequency = 1.0;
+                
+                for (int i = 0; i < 4; i++) {
+                    value += amplitude * noise3d(p * frequency);
+                    amplitude *= 0.5;
+                    frequency *= 2.0;
+                }
+                return value;
+            }
+            
+            vec3 texture3d(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Multiple octaves of noise for complex texture
+                float n1 = fbm3d(p);
+                float n2 = fbm3d(p * 2.1 + vec3(1.7, 9.2, 4.3));
+                float n3 = fbm3d(p * 4.3 + vec3(2.8, 1.4, 7.2));
+                float n4 = fbm3d(p * 8.7 + vec3(5.2, 2.8, 9.1));
+                
+                // Create more vibrant color variations
+                vec3 color1 = vec3(1.2, 0.3, 0.1);  // Bright orange-red
+                vec3 color2 = vec3(0.1, 0.4, 1.2);  // Bright blue
+                vec3 color3 = vec3(0.8, 1.1, 0.2);  // Bright yellow-green
+                vec3 color4 = vec3(1.0, 0.2, 0.9);  // Magenta
+                
+                // More complex color mixing
+                vec3 texColor = mix(color1, color2, smoothstep(-0.5, 0.5, n1));
+                texColor = mix(texColor, color3, smoothstep(-0.3, 0.7, n2));
+                texColor = mix(texColor, color4, smoothstep(-0.2, 0.2, n3) * 0.3);
+                
+                // Add dramatic surface detail variations
+                float detail = 1.0 + n3 * 0.6 + n4 * 0.4;
+                texColor *= detail;
+                
+                // Create some high-contrast areas
+                float contrast = smoothstep(0.3, 0.7, abs(n1 + n2 * 0.5));
+                texColor = mix(texColor * 0.3, texColor * 1.8, contrast);
+                
+                return clamp(texColor, 0.0, 2.0);
+            }
             
             // Rotation matrices
             mat3 rotateX(float a) {
@@ -526,6 +620,37 @@
                     baseColor = vec3(0.7, 0.3, 0.8);
                 }
                 
+                // Apply 3D texture if enabled
+                if (useTexture == 1) {
+                    vec3 texColor = texture3d(pos);
+                    float intensity = textureIntensity / 10.0; // Normalize from 0-100 to 0-10
+                    
+                    if (intensity <= 1.0) {
+                        // Normal blending for intensity 0-1
+                        baseColor = mix(baseColor, texColor, intensity);
+                    } else {
+                        // Enhanced blending for intensity > 1
+                        float normalIntensity = 1.0;
+                        float enhanceIntensity = intensity - 1.0;
+                        
+                        // Start with full texture blend
+                        baseColor = texColor;
+                        
+                        // Add multiplicative enhancement
+                        baseColor = mix(baseColor, baseColor * texColor, min(enhanceIntensity * 0.3, 1.0));
+                        
+                        // Add additive enhancement for extreme brightness
+                        baseColor += texColor * enhanceIntensity * 0.2;
+                        
+                        // Add contrast enhancement
+                        float contrast = 1.0 + enhanceIntensity * 0.5;
+                        baseColor = pow(abs(baseColor), vec3(1.0 / contrast)) * sign(baseColor);
+                        
+                        // Allow very high values but prevent NaN
+                        baseColor = clamp(baseColor, 0.0, 10.0);
+                    }
+                }
+                
                 // Lighting
                 vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
                 float diff = max(0.0, dot(normal, lightDir));
@@ -625,11 +750,14 @@
                     rotX: { value: 0.3 },
                     rotY: { value: 0.0 },
                     camDistance: { value: 3.0 },
-                    formula: { value: 0 },
+                    formula: { value: 1 },
                     raySteps: { value: 128.0 },
                     detail: { value: 0.001 },
                     ambient: { value: 0.3 },
-                    diffuse: { value: 0.7 }
+                    diffuse: { value: 0.7 },
+                    textureScale: { value: 2.0 },
+                    textureIntensity: { value: 5.0 },
+                    useTexture: { value: 0 }
                 };
                 
                 material = new THREE.ShaderMaterial({
@@ -667,12 +795,15 @@
             
             // Parameter controls
             ['cReal', 'cImag', 'cJ', 'cK', 'maxIter', 'power', 'escapeRadius', 
-             'raySteps', 'detail', 'camDistance', 'ambient', 'diffuse'].forEach(id => {
+             'raySteps', 'detail', 'camDistance', 'ambient', 'diffuse', 'textureScale', 'textureIntensity'].forEach(id => {
                 const element = document.getElementById(id);
                 if (element) {
                     element.addEventListener('input', updateParams);
                 }
             });
+            
+            // Texture checkbox
+            document.getElementById('useTexture').addEventListener('change', updateParams);
             
             // Mouse controls
             renderer.domElement.addEventListener('mousedown', (e) => {
@@ -744,8 +875,12 @@
             uniforms.camDistance.value = parseFloat(document.getElementById('camDistance').value);
             uniforms.ambient.value = parseFloat(document.getElementById('ambient').value);
             uniforms.diffuse.value = parseFloat(document.getElementById('diffuse').value);
+            uniforms.textureScale.value = parseFloat(document.getElementById('textureScale').value);
+            uniforms.textureIntensity.value = parseFloat(document.getElementById('textureIntensity').value);
+            uniforms.useTexture.value = document.getElementById('useTexture').checked ? 1 : 0;
             
             updateDisplayValues();
+            saveCurrentSettings();
         }
         
         function updateDisplayValues() {
@@ -755,6 +890,8 @@
             document.getElementById('rayStepsValue').textContent = uniforms.raySteps.value;
             document.getElementById('detailValue').textContent = uniforms.detail.value.toFixed(4);
             document.getElementById('camDistanceValue').textContent = uniforms.camDistance.value.toFixed(1);
+            document.getElementById('textureScaleValue').textContent = uniforms.textureScale.value.toFixed(1);
+            document.getElementById('textureIntensityValue').textContent = Math.round(uniforms.textureIntensity.value);
         }
         
         function animate() {
@@ -838,7 +975,172 @@
             autoRotating = !autoRotating;
         }
         
-        window.addEventListener('load', init);
+        // Local storage functions
+        function saveCurrentSettings() {
+            const settings = {
+                formulaSelect: currentFormula,
+                cReal: document.getElementById('cReal').value,
+                cImag: document.getElementById('cImag').value,
+                cJ: document.getElementById('cJ').value,
+                cK: document.getElementById('cK').value,
+                maxIter: document.getElementById('maxIter').value,
+                power: document.getElementById('power').value,
+                escapeRadius: document.getElementById('escapeRadius').value,
+                raySteps: document.getElementById('raySteps').value,
+                detail: document.getElementById('detail').value,
+                camDistance: document.getElementById('camDistance').value,
+                ambient: document.getElementById('ambient').value,
+                diffuse: document.getElementById('diffuse').value,
+                textureScale: document.getElementById('textureScale').value,
+                textureIntensity: document.getElementById('textureIntensity').value,
+                useTexture: document.getElementById('useTexture').checked,
+                rotX: rotX,
+                rotY: rotY
+            };
+            localStorage.setItem('fractalSettings', JSON.stringify(settings));
+        }
+        
+        function loadCurrentSettings() {
+            const settings = localStorage.getItem('fractalSettings');
+            if (settings) {
+                const parsed = JSON.parse(settings);
+                
+                // Update form elements
+                document.getElementById('formulaSelect').value = parsed.formulaSelect || 'mandelbulb';
+                document.getElementById('cReal').value = parsed.cReal || -0.2;
+                document.getElementById('cImag').value = parsed.cImag || 0.8;
+                document.getElementById('cJ').value = parsed.cJ || 0.0;
+                document.getElementById('cK').value = parsed.cK || 0.0;
+                document.getElementById('maxIter').value = parsed.maxIter || 32;
+                document.getElementById('power').value = parsed.power || 2.0;
+                document.getElementById('escapeRadius').value = parsed.escapeRadius || 4.0;
+                document.getElementById('raySteps').value = parsed.raySteps || 128;
+                document.getElementById('detail').value = parsed.detail || 0.001;
+                document.getElementById('camDistance').value = parsed.camDistance || 3.0;
+                document.getElementById('ambient').value = parsed.ambient || 0.3;
+                document.getElementById('diffuse').value = parsed.diffuse || 0.7;
+                document.getElementById('textureScale').value = parsed.textureScale || 2.0;
+                document.getElementById('textureIntensity').value = parsed.textureIntensity || 5;
+                document.getElementById('useTexture').checked = parsed.useTexture || false;
+                
+                // Update camera rotation
+                rotX = parsed.rotX || 0.3;
+                rotY = parsed.rotY || 0.0;
+                
+                // Update formula
+                currentFormula = parsed.formulaSelect || 'mandelbulb';
+                uniforms.formula.value = formulaIds[currentFormula];
+                document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+                
+                updateParams();
+            }
+        }
+        
+        function savePreset() {
+            const presetName = document.getElementById('presetName').value.trim();
+            if (!presetName) {
+                alert('Please enter a preset name');
+                return;
+            }
+            
+            const settings = {
+                formulaSelect: currentFormula,
+                cReal: document.getElementById('cReal').value,
+                cImag: document.getElementById('cImag').value,
+                cJ: document.getElementById('cJ').value,
+                cK: document.getElementById('cK').value,
+                maxIter: document.getElementById('maxIter').value,
+                power: document.getElementById('power').value,
+                escapeRadius: document.getElementById('escapeRadius').value,
+                raySteps: document.getElementById('raySteps').value,
+                detail: document.getElementById('detail').value,
+                camDistance: document.getElementById('camDistance').value,
+                ambient: document.getElementById('ambient').value,
+                diffuse: document.getElementById('diffuse').value,
+                textureScale: document.getElementById('textureScale').value,
+                textureIntensity: document.getElementById('textureIntensity').value,
+                useTexture: document.getElementById('useTexture').checked,
+                rotX: rotX,
+                rotY: rotY
+            };
+            
+            let presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+            presets[presetName] = settings;
+            localStorage.setItem('fractalPresets', JSON.stringify(presets));
+            
+            updatePresetList();
+            document.getElementById('presetName').value = '';
+            alert('Preset saved!');
+        }
+        
+        function loadPreset() {
+            const presetName = document.getElementById('presetList').value;
+            if (!presetName) {
+                alert('Please select a preset to load');
+                return;
+            }
+            
+            const presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+            const settings = presets[presetName];
+            
+            if (settings) {
+                // Update form elements
+                document.getElementById('formulaSelect').value = settings.formulaSelect;
+                document.getElementById('cReal').value = settings.cReal;
+                document.getElementById('cImag').value = settings.cImag;
+                document.getElementById('cJ').value = settings.cJ;
+                document.getElementById('cK').value = settings.cK;
+                document.getElementById('maxIter').value = settings.maxIter;
+                document.getElementById('power').value = settings.power;
+                document.getElementById('escapeRadius').value = settings.escapeRadius;
+                document.getElementById('raySteps').value = settings.raySteps;
+                document.getElementById('detail').value = settings.detail;
+                document.getElementById('camDistance').value = settings.camDistance;
+                document.getElementById('ambient').value = settings.ambient;
+                document.getElementById('diffuse').value = settings.diffuse;
+                document.getElementById('textureScale').value = settings.textureScale;
+                document.getElementById('textureIntensity').value = settings.textureIntensity;
+                document.getElementById('useTexture').checked = settings.useTexture;
+                
+                // Update camera rotation
+                rotX = settings.rotX;
+                rotY = settings.rotY;
+                uniforms.rotX.value = rotX;
+                uniforms.rotY.value = rotY;
+                
+                // Update formula
+                currentFormula = settings.formulaSelect;
+                uniforms.formula.value = formulaIds[currentFormula];
+                document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+                
+                updateParams();
+                alert('Preset loaded!');
+            }
+        }
+        
+        function updatePresetList() {
+            const presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+            const select = document.getElementById('presetList');
+            
+            // Clear existing options except first
+            while (select.children.length > 1) {
+                select.removeChild(select.lastChild);
+            }
+            
+            // Add preset options
+            Object.keys(presets).forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                select.appendChild(option);
+            });
+        }
+        
+        window.addEventListener('load', () => {
+            init();
+            loadCurrentSettings();
+            updatePresetList();
+        });
     </script>
 </body>
 </html>
