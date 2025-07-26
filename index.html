@@ -1458,6 +1458,22 @@
                 return 0.5 * log(r) * r / length(dz);
             }
             
+            // Get distance to fractal based on current formula
+            float getFractalDistance(vec3 pos) {
+                if (formula == 0) return quatJuliaDE(pos);
+                else if (formula == 1) return mandelbulbDE(pos);
+                else if (formula == 2) return mandelboxDE(pos);
+                else if (formula == 3) return mengerSpongeDE(pos);
+                else if (formula == 4) return sierpinskiDE(pos);
+                else if (formula == 5) return apollonianDE(pos);
+                else if (formula == 6) return kleinianDE(pos);
+                else if (formula == 7) return nova3dDE(pos);
+                else if (formula == 8) return burning3dDE(pos);
+                else if (formula == 9) return tricorn3dDE(pos);
+                else if (useCustomFormula == 1) return customFormulaDE(pos);
+                else return quatJuliaDE(pos); // Default fallback
+            }
+            
             // Distance to the nearest fractal instance  
             float getDistanceToFractals(vec3 pos) {
                 float minDist = 1000.0;
@@ -1482,27 +1498,27 @@
                 
                 // Add simple sphere markers for distant fractals (level-of-detail)
                 // Generate procedural fractal positions for infinite field
-                for (int gridX = -2; gridX <= 2; gridX++) {
-                    for (int gridY = -2; gridY <= 2; gridY++) {
-                        for (int gridZ = -2; gridZ <= 2; gridZ++) {
-                            vec3 gridPos = vec3(float(gridX), float(gridY), float(gridZ)) * 100.0;
+                for (int gridX = -3; gridX <= 3; gridX++) {
+                    for (int gridY = -3; gridY <= 3; gridY++) {
+                        for (int gridZ = -3; gridZ <= 3; gridZ++) {
+                            vec3 gridPos = vec3(float(gridX), float(gridY), float(gridZ)) * 150.0;
                             
                             // Add some noise to grid positions
                             vec3 noise = vec3(
-                                sin(float(gridX) * 1.7 + float(gridY) * 2.3) * 40.0,
-                                sin(float(gridY) * 1.9 + float(gridZ) * 2.1) * 40.0,
-                                sin(float(gridZ) * 2.1 + float(gridX) * 1.7) * 40.0
+                                sin(float(gridX) * 1.7 + float(gridY) * 2.3) * 50.0,
+                                sin(float(gridY) * 1.9 + float(gridZ) * 2.1) * 50.0,
+                                sin(float(gridZ) * 2.1 + float(gridX) * 1.7) * 50.0
                             );
-                            vec3 fractalPos = gridPos + noise + camPos;
+                            vec3 fractalPos = gridPos + noise;
                             
                             // Skip if this is the closest fractal (already rendered in detail)
-                            if (length(fractalPos - closestPos) < 50.0) continue;
+                            if (length(fractalPos - closestPos) < 80.0) continue;
                             
                             float distToGrid = length(pos - fractalPos);
                             
                             // Show as simple sphere at distance
-                            if (distToGrid > 200.0) {
-                                float sphereRadius = 15.0 + sin(float(gridX + gridY + gridZ)) * 5.0;
+                            if (distToGrid < 500.0) {  // Show spheres within visible range
+                                float sphereRadius = 20.0 + sin(float(gridX + gridY + gridZ)) * 10.0;
                                 minDist = min(minDist, distToGrid - sphereRadius);
                             }
                         }
@@ -1748,6 +1764,18 @@
                 
                 // Apply saved settings after initialization
                 loadCurrentSettings();
+                
+                // Initialize closest fractal uniforms
+                const closest = findClosestFractal();
+                if (closest && closest.world) {
+                    uniforms.closestFractalPos.value.set(
+                        closest.world.pos.x,
+                        closest.world.pos.y,
+                        closest.world.pos.z
+                    );
+                    uniforms.closestFractalRadius.value = closest.world.radius;
+                    uniforms.closestFractalScale.value = closest.world.scale;
+                }
                 
                 // Load NASA background texture
                 loadNASABackground();
