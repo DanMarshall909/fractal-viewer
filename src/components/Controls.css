@@ -1,0 +1,88 @@
+.controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.9);
+  color: white;
+  padding: 15px;
+  border-radius: 5px;
+  z-index: 100;
+  font-size: 11px;
+  max-width: 350px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.control-group {
+  margin-bottom: 10px;
+}
+
+label {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: bold;
+  color: #ccc;
+}
+
+select {
+  width: 100%;
+  background: #333;
+  color: white;
+  border: 1px solid #555;
+  padding: 5px;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+input[type="range"] {
+  width: 120px;
+}
+
+input[type="number"] {
+  width: 60px;
+  background: #333;
+  color: white;
+  border: 1px solid #555;
+  padding: 2px;
+  font-size: 11px;
+}
+
+.quaternion-inputs {
+  display: flex;
+  gap: 5px;
+}
+
+.quaternion-inputs input {
+  width: 23%;
+}
+
+button {
+  background: #444;
+  color: white;
+  border: 1px solid #666;
+  padding: 4px 8px;
+  cursor: pointer;
+  margin: 2px;
+  font-size: 10px;
+}
+
+button:hover {
+  background: #555;
+}
+
+button.active {
+  background: #0af;
+  color: #000;
+}
+
+.help-text {
+  font-size: 9px;
+  color: #888;
+  margin-top: 3px;
+}
+
+.value-display {
+  color: #0af;
+  font-size: 10px;
+  margin-left: 5px;
+}
