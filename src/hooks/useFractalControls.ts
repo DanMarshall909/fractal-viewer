@@ -51,6 +51,14 @@ export const useFractalControls = () => {
     setAutoRotating(false);
   }, []);
 
+  const handleToggleAnimation = useCallback(() => {
+    setAnimating(prev => !prev);
+  }, []);
+
+  const handleToggleRotation = useCallback(() => {
+    setAutoRotating(prev => !prev);
+  }, []);
+
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     setIsDragging(true);
     setMouseStart({ x: e.clientX, y: e.clientY });
@@ -139,6 +147,8 @@ export const useFractalControls = () => {
     setAutoRotating,
     handleRandom,
     handleReset,
+    handleToggleAnimation,
+    handleToggleRotation,
     handleMouseDown,
     handleMouseMove,
     handleMouseUp,
