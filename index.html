@@ -267,6 +267,20 @@
             </div>
             
             <div class="control-group">
+                <label>Space Flight:</label>
+                <input type="checkbox" id="gravityEnabled" onchange="toggleGravity()" checked>
+                <span class="value-display">Gravity</span>
+                <input type="checkbox" id="autoFlyby" onchange="toggleAutoFlyby()">
+                <span class="value-display">Auto Flyby</span>
+                <br>
+                <label style="font-size: 9px;">Current Target:</label>
+                <span class="value-display" id="flybyTargetName">None</span>
+                <br>
+                <label style="font-size: 9px;">Flyby Phase:</label>
+                <span class="value-display" id="flybyPhaseDisplay">Manual</span>
+            </div>
+            
+            <div class="control-group">
                 <label>Animation:</label>
                 <input type="checkbox" id="animateC" onchange="toggleAnim()">
                 <span class="value-display">Animate C</span>
@@ -404,6 +418,15 @@
                     <option value="5">Ice</option>
                     <option value="6">Electric</option>
                     <option value="7">Organic</option>
+                    <option value="8">Crystal</option>
+                    <option value="9">Lava</option>
+                    <option value="10">Cloud</option>
+                    <option value="11">Neon</option>
+                    <option value="12">Fabric</option>
+                    <option value="13">Galaxy</option>
+                    <option value="14">Rust</option>
+                    <option value="15">Circuit</option>
+                    <option value="16">Alien</option>
                 </select>
                 <br>
                 <label>Texture Scale:</label>
@@ -453,6 +476,40 @@
         let brakePower = 0.92;    // Brake deceleration factor
         let maxSpeed = 1.5;       // Maximum velocity
         let isBraking = false;
+        
+        // Gravity system
+        let gravityEnabled = true;
+        let gravityStrength = 0.0008;  // Gentle gravity pull
+        let massiveObjects = [];  // Objects that exert gravity
+        
+        // Automatic flyby system
+        let autoFlyby = false;
+        let flybyTarget = 0;      // Current target fractal index
+        let flybyPhase = 'approach'; // 'approach', 'orbit', 'depart'
+        let flybyTime = 0;        // Time since flyby started
+        let flybyDuration = 15;   // Seconds per fractal visit
+        let orbitRadius = 8;      // Distance for orbital photography
+        let orbitSpeed = 0.5;     // Orbital speed multiplier
+        let flybyStartPos = { x: 0, y: 0, z: 0 };  // Starting position for flyby
+        
+        // Fractal world definitions (matching shader positions)
+        const fractalWorlds = [
+            { name: "Mandelbulb", pos: { x: 0, y: 0, z: 0 }, radius: 20, scale: 3.0, mass: 50 },
+            { name: "Quaternion Julia", pos: { x: 50, y: 0, z: 0 }, radius: 15, scale: 2.5, mass: 35 },
+            { name: "Menger Sponge", pos: { x: 0, y: 40, z: 0 }, radius: 25, scale: 4.0, mass: 60 },
+            { name: "Mandelbox", pos: { x: -45, y: 0, z: 30 }, radius: 18, scale: 3.5, mass: 40 },
+            { name: "Sierpinski", pos: { x: 20, y: -35, z: -20 }, radius: 12, scale: 2.0, mass: 25 },
+            { name: "Custom/Nova", pos: { x: -30, y: 20, z: -40 }, radius: 16, scale: 2.8, mass: 30 }
+        ];
+        
+        // Initialize massive objects for gravity simulation
+        function initGravitySources() {
+            massiveObjects = fractalWorlds.map(world => ({
+                pos: world.pos,
+                mass: world.mass,
+                radius: world.radius
+            }));
+        }
         
         // Animation range variables
         let animRanges = {
@@ -739,6 +796,201 @@
                 return clamp(texColor * 1.5, 0.0, 3.0);
             }
             
+            vec3 crystalTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Sharp crystalline facets
+                float n1 = abs(fbm3d(p * 2.0));
+                float n2 = abs(fbm3d(p * 4.0 + vec3(1.0)));
+                float n3 = abs(fbm3d(p * 8.0 + vec3(2.0)));
+                
+                // Crystal colors
+                vec3 clear = vec3(0.9, 0.95, 1.0);
+                vec3 blue = vec3(0.3, 0.7, 1.2);
+                vec3 purple = vec3(0.8, 0.3, 1.0);
+                
+                float facets = step(0.6, n1) * step(0.5, n2);
+                vec3 texColor = mix(clear, blue, facets);
+                texColor = mix(texColor, purple, smoothstep(0.7, 0.9, n3) * 0.6);
+                
+                return clamp(texColor * 2.0, 0.0, 3.0);
+            }
+            
+            vec3 lavaTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Flowing lava patterns
+                float n1 = fbm3d(p + vec3(0.0, time * 0.5, 0.0));
+                float n2 = fbm3d(p * 3.0 + vec3(time * 0.3));
+                float n3 = fbm3d(p * 7.0);
+                
+                // Lava colors
+                vec3 black = vec3(0.1, 0.05, 0.0);
+                vec3 red = vec3(2.0, 0.3, 0.1);
+                vec3 orange = vec3(2.5, 1.0, 0.2);
+                vec3 yellow = vec3(3.0, 2.0, 0.5);
+                
+                float heat = n1 * 0.7 + n2 * 0.3;
+                vec3 texColor = mix(black, red, smoothstep(0.2, 0.6, heat));
+                texColor = mix(texColor, orange, smoothstep(0.5, 0.8, heat));
+                texColor = mix(texColor, yellow, smoothstep(0.7, 0.9, heat));
+                
+                return clamp(texColor * textureIntensity * 0.1, 0.0, 4.0);
+            }
+            
+            vec3 cloudTexture(vec3 pos) {
+                vec3 p = pos * textureScale * 0.5;
+                
+                // Soft cloud patterns
+                float n1 = fbm3d(p);
+                float n2 = fbm3d(p * 2.0 + vec3(time * 0.1));
+                float n3 = fbm3d(p * 4.0);
+                
+                // Cloud colors
+                vec3 sky = vec3(0.4, 0.6, 1.0);
+                vec3 white = vec3(1.2, 1.2, 1.0);
+                vec3 gray = vec3(0.6, 0.6, 0.7);
+                
+                float density = (n1 + n2 * 0.5 + n3 * 0.3) * 0.5 + 0.5;
+                vec3 texColor = mix(sky, white, smoothstep(0.3, 0.7, density));
+                texColor = mix(texColor, gray, smoothstep(0.6, 0.9, density) * 0.5);
+                
+                return clamp(texColor, 0.0, 2.5);
+            }
+            
+            vec3 neonTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Electric neon patterns
+                float n1 = sin(p.x * 10.0) * sin(p.y * 8.0) * sin(p.z * 12.0);
+                float n2 = fbm3d(p * 2.0);
+                float n3 = fbm3d(p * 6.0 + vec3(time));
+                
+                // Neon colors
+                vec3 pink = vec3(2.0, 0.2, 1.5);
+                vec3 cyan = vec3(0.2, 2.0, 2.0);
+                vec3 green = vec3(0.5, 2.5, 0.3);
+                vec3 purple = vec3(1.8, 0.3, 2.0);
+                
+                float glow = abs(n1) * 0.5 + abs(n2) * 0.3 + abs(n3) * 0.2;
+                vec3 texColor = mix(pink, cyan, sin(time + p.x));
+                texColor = mix(texColor, green, sin(time * 1.3 + p.y));
+                texColor = mix(texColor, purple, sin(time * 0.8 + p.z));
+                
+                return clamp(texColor * glow * 2.0, 0.0, 4.0);
+            }
+            
+            vec3 fabricTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Woven fabric pattern
+                float thread1 = sin(p.x * 20.0) * sin(p.z * 18.0);
+                float thread2 = sin(p.y * 22.0) * sin(p.z * 16.0);
+                float n1 = fbm3d(p * 3.0);
+                
+                // Fabric colors
+                vec3 base = vec3(0.4, 0.3, 0.6);
+                vec3 highlight = vec3(0.8, 0.7, 0.9);
+                vec3 shadow = vec3(0.2, 0.15, 0.3);
+                
+                float weave = (thread1 + thread2) * 0.5;
+                vec3 texColor = mix(base, highlight, smoothstep(0.3, 0.7, weave));
+                texColor = mix(texColor, shadow, smoothstep(-0.7, -0.3, weave));
+                texColor += n1 * 0.1;
+                
+                return clamp(texColor, 0.0, 2.0);
+            }
+            
+            vec3 galaxyTexture(vec3 pos) {
+                vec3 p = pos * textureScale * 0.3;
+                
+                // Spiral galaxy patterns
+                float angle = atan(p.y, p.x);
+                float radius = length(p.xy);
+                float spiral = sin(angle * 3.0 + radius * 5.0 - time * 0.5);
+                float n1 = fbm3d(p);
+                float n2 = fbm3d(p * 4.0);
+                
+                // Space colors
+                vec3 space = vec3(0.05, 0.02, 0.1);
+                vec3 stars = vec3(1.5, 1.2, 0.8);
+                vec3 nebula = vec3(0.8, 0.3, 1.2);
+                vec3 core = vec3(2.0, 1.5, 0.5);
+                
+                float density = spiral * 0.5 + n1 * 0.3 + n2 * 0.2;
+                vec3 texColor = mix(space, nebula, smoothstep(0.2, 0.6, density));
+                texColor = mix(texColor, stars, smoothstep(0.5, 0.8, density));
+                texColor = mix(texColor, core, smoothstep(0.7, 0.9, density));
+                
+                return clamp(texColor * 1.5, 0.0, 3.0);
+            }
+            
+            vec3 rustTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Corroded rust patterns
+                float n1 = fbm3d(p);
+                float n2 = fbm3d(p * 3.0);
+                float n3 = fbm3d(p * 8.0);
+                
+                // Rust colors
+                vec3 metal = vec3(0.4, 0.4, 0.5);
+                vec3 rust = vec3(0.8, 0.3, 0.1);
+                vec3 darkRust = vec3(0.5, 0.2, 0.05);
+                vec3 orange = vec3(1.2, 0.5, 0.1);
+                
+                float corrosion = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
+                vec3 texColor = mix(metal, rust, smoothstep(0.3, 0.7, corrosion));
+                texColor = mix(texColor, darkRust, smoothstep(0.6, 0.9, corrosion));
+                texColor = mix(texColor, orange, smoothstep(0.8, 0.95, corrosion) * 0.5);
+                
+                return clamp(texColor, 0.0, 2.0);
+            }
+            
+            vec3 circuitTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Electronic circuit patterns
+                float grid1 = step(0.9, sin(p.x * 15.0)) + step(0.9, sin(p.y * 15.0));
+                float grid2 = step(0.8, sin(p.x * 30.0)) * step(0.8, sin(p.z * 30.0));
+                float n1 = fbm3d(p * 2.0);
+                
+                // Circuit colors
+                vec3 board = vec3(0.1, 0.2, 0.1);
+                vec3 traces = vec3(0.8, 0.9, 0.2);
+                vec3 components = vec3(0.3, 0.8, 0.9);
+                vec3 solder = vec3(1.2, 1.0, 0.5);
+                
+                float circuits = (grid1 + grid2) * 0.5;
+                vec3 texColor = mix(board, traces, circuits);
+                texColor = mix(texColor, components, smoothstep(0.7, 0.9, n1) * 0.6);
+                texColor = mix(texColor, solder, smoothstep(0.8, 0.95, circuits) * 0.3);
+                
+                return clamp(texColor * 1.5, 0.0, 2.5);
+            }
+            
+            vec3 alienTexture(vec3 pos) {
+                vec3 p = pos * textureScale;
+                
+                // Strange alien bio patterns
+                float n1 = fbm3d(p + vec3(sin(time * 0.3)));
+                float n2 = fbm3d(p * 2.5 + vec3(cos(time * 0.2)));
+                float n3 = fbm3d(p * 5.0 + vec3(sin(time * 0.5)));
+                
+                // Alien colors
+                vec3 base = vec3(0.2, 0.4, 0.3);
+                vec3 bio1 = vec3(0.8, 1.2, 0.3);
+                vec3 bio2 = vec3(1.5, 0.4, 0.8);
+                vec3 glow = vec3(0.3, 1.8, 1.5);
+                
+                float pattern = sin(n1 * 6.28) * sin(n2 * 6.28) * sin(n3 * 6.28);
+                vec3 texColor = mix(base, bio1, smoothstep(-0.3, 0.3, pattern));
+                texColor = mix(texColor, bio2, smoothstep(0.2, 0.7, abs(n2)));
+                texColor = mix(texColor, glow, smoothstep(0.8, 0.95, abs(pattern)) * 0.4);
+                
+                return clamp(texColor * 1.8, 0.0, 3.5);
+            }
+            
             vec3 texture3d(vec3 pos) {
                 if (textureType == 0) return colorfulNoise(pos);
                 else if (textureType == 1) return marbleTexture(pos);
@@ -748,6 +1000,15 @@
                 else if (textureType == 5) return iceTexture(pos);
                 else if (textureType == 6) return electricTexture(pos);
                 else if (textureType == 7) return organicTexture(pos);
+                else if (textureType == 8) return crystalTexture(pos);
+                else if (textureType == 9) return lavaTexture(pos);
+                else if (textureType == 10) return cloudTexture(pos);
+                else if (textureType == 11) return neonTexture(pos);
+                else if (textureType == 12) return fabricTexture(pos);
+                else if (textureType == 13) return galaxyTexture(pos);
+                else if (textureType == 14) return rustTexture(pos);
+                else if (textureType == 15) return circuitTexture(pos);
+                else if (textureType == 16) return alienTexture(pos);
                 return colorfulNoise(pos);
             }
             
@@ -1399,8 +1660,34 @@
         }
         
         function loadNASABackground() {
-            // Create a procedural space texture as fallback (no CORS issues)
-            createProceduralSpaceBackground();
+            // Try to load the real space image first
+            try {
+                const loader = new THREE.TextureLoader();
+                
+                loader.load(
+                    './space_bg.jpg',
+                    function(texture) {
+                        texture.wrapS = THREE.RepeatWrapping;
+                        texture.wrapT = THREE.RepeatWrapping;
+                        texture.magFilter = THREE.LinearFilter;
+                        texture.minFilter = THREE.LinearFilter;
+                        uniforms.backgroundTexture.value = texture;
+                        uniforms.useBackgroundTexture.value = 1;  // Enable the real background
+                        console.log('Real space background loaded successfully');
+                        document.getElementById('status').textContent = 'Real space background loaded - Rocket systems online!';
+                    },
+                    function(progress) {
+                        console.log('Loading background: ' + (progress.loaded / progress.total * 100) + '%');
+                    },
+                    function(error) {
+                        console.log('Real space image failed, using procedural background:', error);
+                        createProceduralSpaceBackground();
+                    }
+                );
+            } catch (error) {
+                console.log('Background loading error, using procedural space:', error);
+                createProceduralSpaceBackground();
+            }
         }
         
         function createProceduralSpaceBackground() {
@@ -1894,6 +2181,27 @@
                     isBraking = false;
                 }
                 
+                // Add gravity effects if enabled
+                if (gravityEnabled && !autoFlyby) {
+                    for (let obj of massiveObjects) {
+                        const dx = obj.pos.x - camPos.x;
+                        const dy = obj.pos.y - camPos.y;
+                        const dz = obj.pos.z - camPos.z;
+                        const distSq = dx*dx + dy*dy + dz*dz;
+                        const dist = Math.sqrt(distSq);
+                        
+                        // Don't apply gravity if too close (prevents singularity)
+                        if (dist > obj.radius * 0.5) {
+                            const gravityForce = (obj.mass * gravityStrength) / distSq;
+                            const gravityAccel = gravityForce / dist;  // Normalize
+                            
+                            acceleration.x += dx * gravityAccel;
+                            acceleration.y += dy * gravityAccel;
+                            acceleration.z += dz * gravityAccel;
+                        }
+                    }
+                }
+                
                 // Apply acceleration to velocity
                 velocity.x += acceleration.x;
                 velocity.y += acceleration.y;
@@ -1915,18 +2223,130 @@
                     velocity.z *= scale;
                 }
                 
-                // Apply velocity to position
-                const newPosX = Math.max(-100, Math.min(100, camPos.x + velocity.x));
-                const newPosY = Math.max(-100, Math.min(100, camPos.y + velocity.y));
-                const newPosZ = Math.max(-100, Math.min(100, camPos.z + velocity.z));
-                
-                // Check if position changed
-                if (newPosX !== camPos.x || newPosY !== camPos.y || newPosZ !== camPos.z) {
-                    camPos.x = newPosX;
-                    camPos.y = newPosY;
-                    camPos.z = newPosZ;
+                // Automatic flyby system logic
+                if (autoFlyby) {
+                    flybyTime += 0.016;  // Increment by frame time
+                    const currentWorld = fractalWorlds[flybyTarget];
+                    const progress = flybyTime / flybyDuration;
+                    
+                    if (flybyPhase === 'approach') {
+                        // Approach phase: move toward target (first 30% of time)
+                        if (progress < 0.3) {
+                            const t = progress / 0.3;  // Normalize to 0-1
+                            const startDist = 50;
+                            
+                            const targetX = currentWorld.pos.x - startDist;
+                            const targetY = currentWorld.pos.y;
+                            const targetZ = currentWorld.pos.z - startDist;
+                            
+                            camPos.x = flybyStartPos.x + (targetX - flybyStartPos.x) * t;
+                            camPos.y = flybyStartPos.y + (targetY - flybyStartPos.y) * t;
+                            camPos.z = flybyStartPos.z + (targetZ - flybyStartPos.z) * t;
+                            
+                            // Look at target
+                            const dx = currentWorld.pos.x - camPos.x;
+                            const dy = currentWorld.pos.y - camPos.y;
+                            const dz = currentWorld.pos.z - camPos.z;
+                            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                            
+                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.x = Math.asin(-dy / dist);
+                        } else {
+                            flybyPhase = 'orbit';
+                            document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
+                        }
+                        
+                    } else if (flybyPhase === 'orbit') {
+                        // Orbital phase: circle around target (30-80% of time)
+                        if (progress < 0.8) {
+                            const orbitProgress = (progress - 0.3) / 0.5;  // Normalize orbit phase
+                            const angle = orbitProgress * Math.PI * 4;  // Two full orbits
+                            
+                            // Dynamic orbit radius based on fractal size
+                            const dynamicRadius = currentWorld.radius * 0.8;
+                            
+                            camPos.x = currentWorld.pos.x + Math.cos(angle) * dynamicRadius;
+                            camPos.y = currentWorld.pos.y + Math.sin(angle * 0.5) * (dynamicRadius * 0.3);
+                            camPos.z = currentWorld.pos.z + Math.sin(angle) * dynamicRadius;
+                            
+                            // Always look at target during orbit
+                            const dx = currentWorld.pos.x - camPos.x;
+                            const dy = currentWorld.pos.y - camPos.y;
+                            const dz = currentWorld.pos.z - camPos.z;
+                            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                            
+                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.x = Math.asin(-dy / dist);
+                        } else {
+                            flybyPhase = 'depart';
+                            document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
+                        }
+                        
+                    } else if (flybyPhase === 'depart') {
+                        // Departure phase: leave for next target (80-100% of time)
+                        if (progress >= 1.0) {
+                            // Switch to next fractal world and change the actual fractal formula
+                            flybyTarget = (flybyTarget + 1) % fractalWorlds.length;
+                            const nextWorld = fractalWorlds[flybyTarget];
+                            
+                            // Change fractal formula based on the target
+                            const fractalFormulas = ['mandelbulb', 'quatjulia', 'menger', 'mandelbox', 'sierpinski', 'nova3d'];
+                            const newFormula = fractalFormulas[flybyTarget];
+                            currentFormula = newFormula;
+                            uniforms.formula.value = formulaIds[newFormula];
+                            document.getElementById('formulaSelect').value = newFormula;
+                            document.getElementById('currentFormula').textContent = formulaNames[newFormula];
+                            
+                            flybyPhase = 'approach';
+                            flybyTime = 0;
+                            flybyStartPos = { x: camPos.x, y: camPos.y, z: camPos.z };
+                            document.getElementById('flybyTargetName').textContent = nextWorld.name;
+                            document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
+                            
+                            console.log(`Flying to ${nextWorld.name} with ${newFormula} formula`);
+                        } else {
+                            // Smooth departure - move away from current target
+                            const departProgress = (progress - 0.8) / 0.2;  // Normalize depart phase
+                            const nextTarget = (flybyTarget + 1) % fractalWorlds.length;
+                            const nextWorld = fractalWorlds[nextTarget];
+                            
+                            // Move toward next world
+                            const exitX = currentWorld.pos.x + (nextWorld.pos.x - currentWorld.pos.x) * departProgress * 0.3;
+                            const exitY = currentWorld.pos.y + (nextWorld.pos.y - currentWorld.pos.y) * departProgress * 0.3;
+                            const exitZ = currentWorld.pos.z + (nextWorld.pos.z - currentWorld.pos.z) * departProgress * 0.3;
+                            
+                            camPos.x = exitX;
+                            camPos.y = exitY;
+                            camPos.z = exitZ;
+                            
+                            // Gradually look toward next target
+                            const dx = nextWorld.pos.x - camPos.x;
+                            const dy = nextWorld.pos.y - camPos.y;
+                            const dz = nextWorld.pos.z - camPos.z;
+                            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                            
+                            camRot.y = Math.atan2(dx, -dz);
+                            camRot.x = Math.asin(-dy / dist);
+                        }
+                    }
+                    
                     needsUpdate = true;
+                } else {
+                    // Normal manual flight mode
+                    // Apply velocity to position
+                    const newPosX = Math.max(-100, Math.min(100, camPos.x + velocity.x));
+                    const newPosY = Math.max(-100, Math.min(100, camPos.y + velocity.y));
+                    const newPosZ = Math.max(-100, Math.min(100, camPos.z + velocity.z));
+                    
+                    // Check if position changed
+                    if (newPosX !== camPos.x || newPosY !== camPos.y || newPosZ !== camPos.z) {
+                        camPos.x = newPosX;
+                        camPos.y = newPosY;
+                        camPos.z = newPosZ;
+                        needsUpdate = true;
+                    }
                 }
+                
                 
                 // Update velocity and speed display
                 const speed = Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
@@ -2137,6 +2557,24 @@
             presetMorphAnimating = document.getElementById('animatePresetMorph').checked;
         }
         
+        function toggleGravity() {
+            gravityEnabled = document.getElementById('gravityEnabled').checked;
+        }
+        
+        function toggleAutoFlyby() {
+            autoFlyby = document.getElementById('autoFlyby').checked;
+            if (autoFlyby) {
+                flybyTime = 0;
+                flybyPhase = 'approach';
+                flybyStartPos = { x: camPos.x, y: camPos.y, z: camPos.z };
+                document.getElementById('flybyTargetName').textContent = fractalWorlds[flybyTarget].name;
+                document.getElementById('flybyPhaseDisplay').textContent = flybyPhase;
+            } else {
+                document.getElementById('flybyTargetName').textContent = 'None';
+                document.getElementById('flybyPhaseDisplay').textContent = 'Manual';
+            }
+        }
+        
         function lerp(a, b, t) {
             return a + (b - a) * t;
         }
@@ -2154,13 +2592,17 @@
                 cK: lerp(parseFloat(sourceSettings.cK), parseFloat(targetSettings.cK), t),
                 power: lerp(parseFloat(sourceSettings.power), parseFloat(targetSettings.power), t),
                 escapeRadius: lerp(parseFloat(sourceSettings.escapeRadius), parseFloat(targetSettings.escapeRadius), t),
-                camDistance: lerp(parseFloat(sourceSettings.camDistance), parseFloat(targetSettings.camDistance), t),
                 ambient: lerp(parseFloat(sourceSettings.ambient), parseFloat(targetSettings.ambient), t),
                 diffuse: lerp(parseFloat(sourceSettings.diffuse), parseFloat(targetSettings.diffuse), t),
                 textureScale: lerp(parseFloat(sourceSettings.textureScale), parseFloat(targetSettings.textureScale), t),
                 textureIntensity: lerp(parseFloat(sourceSettings.textureIntensity), parseFloat(targetSettings.textureIntensity), t),
-                rotX: lerp(sourceSettings.rotX, targetSettings.rotX, t),
-                rotY: lerp(sourceSettings.rotY, targetSettings.rotY, t)
+                // 6DOF camera morphing
+                camPosX: lerp(parseFloat(sourceSettings.camPosX || 0), parseFloat(targetSettings.camPosX || 0), t),
+                camPosY: lerp(parseFloat(sourceSettings.camPosY || 0), parseFloat(targetSettings.camPosY || 0), t),
+                camPosZ: lerp(parseFloat(sourceSettings.camPosZ || 3), parseFloat(targetSettings.camPosZ || 3), t),
+                camRotX: lerp(parseFloat(sourceSettings.camRotX || 0.3), parseFloat(targetSettings.camRotX || 0.3), t),
+                camRotY: lerp(parseFloat(sourceSettings.camRotY || 0), parseFloat(targetSettings.camRotY || 0), t),
+                camRotZ: lerp(parseFloat(sourceSettings.camRotZ || 0), parseFloat(targetSettings.camRotZ || 0), t)
             };
             
             // Apply morphed values to UI and uniforms
@@ -2170,11 +2612,18 @@
             document.getElementById('cK').value = morphedSettings.cK.toFixed(2);
             document.getElementById('power').value = morphedSettings.power.toFixed(1);
             document.getElementById('escapeRadius').value = morphedSettings.escapeRadius.toFixed(1);
-            document.getElementById('camDistance').value = morphedSettings.camDistance.toFixed(1);
             document.getElementById('ambient').value = morphedSettings.ambient.toFixed(1);
             document.getElementById('diffuse').value = morphedSettings.diffuse.toFixed(1);
             document.getElementById('textureScale').value = morphedSettings.textureScale.toFixed(1);
             document.getElementById('textureIntensity').value = Math.round(morphedSettings.textureIntensity);
+            
+            // Update 6DOF camera controls
+            document.getElementById('camPosX').value = morphedSettings.camPosX.toFixed(1);
+            document.getElementById('camPosY').value = morphedSettings.camPosY.toFixed(1);
+            document.getElementById('camPosZ').value = morphedSettings.camPosZ.toFixed(1);
+            document.getElementById('camRotX').value = morphedSettings.camRotX.toFixed(2);
+            document.getElementById('camRotY').value = morphedSettings.camRotY.toFixed(2);
+            document.getElementById('camRotZ').value = morphedSettings.camRotZ.toFixed(2);
             
             // Update uniforms
             uniforms.c.value.set(morphedSettings.cReal, morphedSettings.cImag, morphedSettings.cJ, morphedSettings.cK);
@@ -2186,11 +2635,17 @@
             uniforms.textureIntensity.value = morphedSettings.textureIntensity;
             
             // Update camera position and rotation (6DOF system)
-            camPos.z = morphedSettings.camDistance || 3.0;  // Use camDistance as Z position
-            camRot.x = morphedSettings.rotX || 0.3;
-            camRot.y = morphedSettings.rotY || 0.0;
+            camPos.x = morphedSettings.camPosX;
+            camPos.y = morphedSettings.camPosY;
+            camPos.z = morphedSettings.camPosZ;
+            camRot.x = morphedSettings.camRotX;
+            camRot.y = morphedSettings.camRotY;
+            camRot.z = morphedSettings.camRotZ;
             uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
             uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+            
+            // Update camera display values
+            updateCameraDisplayValues();
             
             // Morph formulas (at 0.5 threshold switch to target)
             if (t < 0.5) {
@@ -2387,7 +2842,12 @@
                 escapeRadius: document.getElementById('escapeRadius').value,
                 raySteps: document.getElementById('raySteps').value,
                 detail: document.getElementById('detail').value,
-                camDistance: document.getElementById('camDistance').value,
+                camPosX: document.getElementById('camPosX').value,
+                camPosY: document.getElementById('camPosY').value,
+                camPosZ: document.getElementById('camPosZ').value,
+                camRotX: document.getElementById('camRotX').value,
+                camRotY: document.getElementById('camRotY').value,
+                camRotZ: document.getElementById('camRotZ').value,
                 ambient: document.getElementById('ambient').value,
                 diffuse: document.getElementById('diffuse').value,
                 textureScale: document.getElementById('textureScale').value,
@@ -2902,6 +3362,7 @@
         window.addEventListener('load', () => {
             loadCurrentSettings(); // Load settings first
             addDefaultPresets(); // Add default presets
+            initGravitySources(); // Initialize gravity system
             init();
             updatePresetList();
         });
