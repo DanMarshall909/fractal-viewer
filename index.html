@@ -20,18 +20,43 @@
         }
         
         #controls {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(0, 0, 0, 0.9);
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 380px;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.95);
             color: white;
             padding: 15px;
-            border-radius: 5px;
             z-index: 100;
             font-size: 11px;
-            max-width: 350px;
-            max-height: 90vh;
             overflow-y: auto;
+            transform: translateX(0);
+            transition: transform 0.3s ease;
+            border-right: 2px solid #333;
+        }
+        
+        #controls.collapsed {
+            transform: translateX(-360px);
+        }
+        
+        #toggleControls {
+            position: fixed;
+            top: 10px;
+            left: 400px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border: 1px solid #666;
+            padding: 8px 12px;
+            cursor: pointer;
+            z-index: 101;
+            border-radius: 3px;
+            font-size: 12px;
+            transition: left 0.3s ease;
+        }
+        
+        #toggleControls.collapsed {
+            left: 10px;
         }
         
         .control-group {
@@ -192,9 +217,33 @@
             </div>
             
             <div class="control-group">
-                <label>Camera Distance:</label>
-                <input type="range" id="camDistance" min="1" max="8" value="3" step="0.1">
-                <span class="value-display" id="camDistanceValue">3</span>
+                <label>Camera Position:</label>
+                <label style="font-size: 9px;">X:</label>
+                <input type="range" id="camPosX" min="-50" max="50" value="0" step="0.1" style="width: 60px;">
+                <span class="value-display" id="camPosXValue">0.0</span>
+                <label style="font-size: 9px;">Y:</label>
+                <input type="range" id="camPosY" min="-50" max="50" value="0" step="0.1" style="width: 60px;">
+                <span class="value-display" id="camPosYValue">0.0</span>
+                <br>
+                <label style="font-size: 9px;">Z:</label>
+                <input type="range" id="camPosZ" min="-50" max="50" value="3" step="0.1" style="width: 60px;">
+                <span class="value-display" id="camPosZValue">3.0</span>
+                <button onclick="resetCameraPosition()" style="margin-left: 10px;">Reset Pos</button>
+            </div>
+
+            <div class="control-group">
+                <label>Camera Rotation:</label>
+                <label style="font-size: 9px;">X:</label>
+                <input type="range" id="camRotX" min="-3.14159" max="3.14159" value="0.3" step="0.01" style="width: 60px;">
+                <span class="value-display" id="camRotXValue">0.30</span>
+                <label style="font-size: 9px;">Y:</label>
+                <input type="range" id="camRotY" min="-3.14159" max="3.14159" value="0" step="0.01" style="width: 60px;">
+                <span class="value-display" id="camRotYValue">0.00</span>
+                <br>
+                <label style="font-size: 9px;">Z:</label>
+                <input type="range" id="camRotZ" min="-3.14159" max="3.14159" value="0" step="0.01" style="width: 60px;">
+                <span class="value-display" id="camRotZValue">0.00</span>
+                <button onclick="resetCameraRotation()" style="margin-left: 10px;">Reset Rot</button>
             </div>
             
             <div class="control-group">
@@ -293,6 +342,29 @@
                     <option value="">Select preset...</option>
                 </select>
             </div>
+
+            <div class="control-group">
+                <label>Preset Morphing:</label>
+                <input type="checkbox" id="enablePresetMorphing">
+                <span class="value-display">Enable Morphing</span>
+                <br>
+                <label>Source Preset:</label>
+                <select id="sourcePresetSelect" style="width: 120px;">
+                    <option value="">Select source...</option>
+                </select>
+                <br>
+                <label>Target Preset:</label>
+                <select id="targetPresetSelect" style="width: 120px;">
+                    <option value="">Select target...</option>
+                </select>
+                <br>
+                <label>Preset Morph Amount:</label>
+                <input type="range" id="presetMorphAmount" min="0" max="1" value="0" step="0.01">
+                <span class="value-display" id="presetMorphAmountValue">0.00</span>
+                <br>
+                <input type="checkbox" id="animatePresetMorph" onchange="togglePresetMorphAnim()">
+                <span class="value-display">Animate Preset Morphing</span>
+            </div>
             
             <div class="control-group">
                 <label>Lighting:</label>
@@ -329,11 +401,13 @@
             </div>
         </div>
         
+        <button id="toggleControls" onclick="toggleControlPanel()">✕ Hide Controls</button>
+        
         <div id="info">
             <div>Status: <span id="status">Loading...</span></div>
             <div>FPS: <span id="fps">0</span></div>
             <div>Formula: <span id="currentFormula">Quaternion Julia</span></div>
-            <div>Drag: Rotate | Scroll: Zoom | WASD: Move</div>
+            <div>Click: FPS Mode | Drag: Look | Scroll: Zoom | WASD: Move | Shift/Ctrl: Up/Down | QE: Roll | ESC: Exit FPS | TAB: Toggle Controls</div>
             <div id="error"></div>
         </div>
     </div>
@@ -344,12 +418,15 @@
         let uniforms = {};
         let animating = false, autoRotating = false;
         let paramAnimating = false, textureAnimating = false, cameraAnimating = false;
-        let morphAnimating = false;
+        let morphAnimating = false, presetMorphAnimating = false;
         let mouseX = 0, mouseY = 0, isDragging = false;
-        let rotX = 0.3, rotY = 0.0;
+        let camPos = { x: 0, y: 0, z: 3 };
+        let camRot = { x: 0.3, y: 0, z: 0 };
         let frameCount = 0, lastTime = Date.now();
+        let pointerLocked = false;
         let currentFormula = 'mandelbulb';
         let targetFormula = 'nova3d';
+        let sourcePreset = null, targetPreset = null;
         let keys = {};
         
         // Animation range variables
@@ -379,9 +456,8 @@
             uniform float maxIter;
             uniform float power;
             uniform float escapeRadius;
-            uniform float rotX;
-            uniform float rotY;
-            uniform float camDistance;
+            uniform vec3 camPos;
+            uniform vec3 camRot;
             uniform int formula;
             uniform float raySteps;
             uniform float detail;
@@ -923,7 +999,7 @@
                     float d = getDistance(pos);
                     
                     if (d < detail) return t;
-                    if (t > 20.0) break;
+                    if (t > 100.0) break;
                     
                     t += d * 0.7;
                 }
@@ -1009,13 +1085,16 @@
             void main() {
                 vec2 uv = vUv * 2.0 - 1.0;
                 
-                // Camera setup
-                vec3 ro = vec3(0.0, 0.0, camDistance);
+                // Camera setup with 6DOF
+                vec3 ro = camPos;
                 vec3 rd = normalize(vec3(uv, -1.0));
                 
-                // Apply rotations
-                mat3 rot = rotateY(rotY) * rotateX(rotX);
-                ro = rot * ro;
+                // Apply full 3D rotation (order: Z, Y, X for proper Euler angles)
+                mat3 rotZ = rotateZ(camRot.z);
+                mat3 rotY = rotateY(camRot.y);
+                mat3 rotX = rotateX(camRot.x);
+                mat3 rot = rotX * rotY * rotZ;
+                
                 rd = rot * rd;
                 
                 // Raymarch
@@ -1029,7 +1108,7 @@
                     color = getColor(pos, normal, rd);
                     
                     // Distance fog
-                    color = mix(color, vec3(0.0), smoothstep(5.0, 15.0, t));
+                    color = mix(color, vec3(0.0), smoothstep(20.0, 80.0, t));
                 } else {
                     // Background gradient
                     float bg = length(uv) * 0.5;
@@ -1084,9 +1163,8 @@
                     maxIter: { value: 32.0 },
                     power: { value: 2.0 },
                     escapeRadius: { value: 4.0 },
-                    rotX: { value: 0.3 },
-                    rotY: { value: 0.0 },
-                    camDistance: { value: 3.0 },
+                    camPos: { value: new THREE.Vector3(0, 0, 3) },
+                    camRot: { value: new THREE.Vector3(0.3, 0, 0) },
                     formula: { value: 1 },
                     raySteps: { value: 128.0 },
                     detail: { value: 0.001 },
@@ -1118,9 +1196,11 @@
                 setupControls();
                 updateParams();
                 updateAnimRangeDisplays();
+                updateCameraDisplayValues();
                 
-                // Initialize morph amount display
+                // Initialize morph amount displays
                 document.getElementById('morphAmountValue').textContent = document.getElementById('morphAmount').value;
+                document.getElementById('presetMorphAmountValue').textContent = document.getElementById('presetMorphAmount').value;
                 
                 // Apply saved settings after initialization
                 loadCurrentSettings();
@@ -1159,12 +1239,47 @@
                 saveCurrentSettings();
             });
             
+            // Preset morphing controls
+            document.getElementById('enablePresetMorphing').addEventListener('change', function() {
+                // When enabling preset morphing, populate the preset dropdowns
+                if (this.checked) {
+                    updatePresetMorphingLists();
+                }
+            });
+            
+            document.getElementById('sourcePresetSelect').addEventListener('change', function() {
+                const presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+                sourcePreset = presets[this.value] || null;
+            });
+            
+            document.getElementById('targetPresetSelect').addEventListener('change', function() {
+                const presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+                targetPreset = presets[this.value] || null;
+            });
+            
+            document.getElementById('presetMorphAmount').addEventListener('input', function() {
+                const morphAmount = parseFloat(this.value);
+                document.getElementById('presetMorphAmountValue').textContent = morphAmount.toFixed(2);
+                
+                if (document.getElementById('enablePresetMorphing').checked && sourcePreset && targetPreset) {
+                    applyPresetMorph(sourcePreset, targetPreset, morphAmount);
+                }
+            });
+            
             // Parameter controls
             ['cReal', 'cImag', 'cJ', 'cK', 'maxIter', 'power', 'escapeRadius', 
-             'raySteps', 'detail', 'camDistance', 'ambient', 'diffuse', 'textureScale', 'textureIntensity'].forEach(id => {
+             'raySteps', 'detail', 'ambient', 'diffuse', 'textureScale', 'textureIntensity'].forEach(id => {
                 const element = document.getElementById(id);
                 if (element) {
                     element.addEventListener('input', updateParams);
+                }
+            });
+            
+            // Camera controls
+            ['camPosX', 'camPosY', 'camPosZ', 'camRotX', 'camRotY', 'camRotZ'].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('input', updateCameraParams);
                 }
             });
             
@@ -1182,46 +1297,87 @@
             document.getElementById('useTexture').addEventListener('change', updateParams);
             document.getElementById('textureType').addEventListener('change', updateParams);
             
-            // Mouse controls
+            // Mouse controls - click to lock pointer for FPS controls
+            renderer.domElement.addEventListener('click', () => {
+                if (!pointerLocked) {
+                    renderer.domElement.requestPointerLock();
+                }
+            });
+            
+            // Pointer lock event listeners
+            document.addEventListener('pointerlockchange', () => {
+                pointerLocked = document.pointerLockElement === renderer.domElement;
+            });
+            
+            // Handle mouse movement
             renderer.domElement.addEventListener('mousedown', (e) => {
-                isDragging = true;
-                mouseX = e.clientX;
-                mouseY = e.clientY;
+                if (!pointerLocked) {
+                    isDragging = true;
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                }
             });
             
             renderer.domElement.addEventListener('mousemove', (e) => {
-                if (!isDragging) return;
+                let dx, dy;
                 
-                const dx = e.clientX - mouseX;
-                const dy = e.clientY - mouseY;
+                if (pointerLocked) {
+                    // Use movementX/Y for pointer lock (FPS style)
+                    dx = e.movementX || 0;
+                    dy = e.movementY || 0;
+                } else if (isDragging) {
+                    // Use regular mouse coordinates for drag mode
+                    dx = e.clientX - mouseX;
+                    dy = e.clientY - mouseY;
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                } else {
+                    return;
+                }
                 
-                rotY += dx * 0.01;
-                rotX += dy * 0.01;
-                rotX = Math.max(-Math.PI/2, Math.min(Math.PI/2, rotX));
+                // Apply mouse sensitivity
+                const sensitivity = 0.002;
+                camRot.y += dx * sensitivity;
+                camRot.x += dy * sensitivity;
+                camRot.x = Math.max(-Math.PI/2, Math.min(Math.PI/2, camRot.x));
                 
-                uniforms.rotX.value = rotX;
-                uniforms.rotY.value = rotY;
+                uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
                 
-                mouseX = e.clientX;
-                mouseY = e.clientY;
+                // Update sliders
+                document.getElementById('camRotX').value = camRot.x;
+                document.getElementById('camRotY').value = camRot.y;
+                updateCameraDisplayValues();
             });
             
             renderer.domElement.addEventListener('mouseup', () => {
                 isDragging = false;
             });
             
-            // Zoom with mouse wheel
+            // Zoom with mouse wheel (move along Z axis)
             renderer.domElement.addEventListener('wheel', (e) => {
                 e.preventDefault();
-                uniforms.camDistance.value *= (1 + e.deltaY * 0.001);
-                uniforms.camDistance.value = Math.max(0.5, Math.min(20, uniforms.camDistance.value));
-                document.getElementById('camDistance').value = uniforms.camDistance.value;
-                document.getElementById('camDistanceValue').textContent = uniforms.camDistance.value.toFixed(1);
+                camPos.z += e.deltaY * 0.01;
+                camPos.z = Math.max(-10, Math.min(10, camPos.z));
+                
+                uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
+                document.getElementById('camPosZ').value = camPos.z;
+                updateCameraDisplayValues();
             });
             
             // Keyboard controls for movement
             document.addEventListener('keydown', (e) => {
                 keys[e.key.toLowerCase()] = true;
+                
+                // Exit pointer lock with Escape key
+                if (e.key === 'Escape' && pointerLocked) {
+                    document.exitPointerLock();
+                }
+                
+                // Toggle controls with Tab key (only when not in pointer lock)
+                if (e.key === 'Tab' && !pointerLocked) {
+                    e.preventDefault();
+                    toggleControlPanel();
+                }
             });
             
             document.addEventListener('keyup', (e) => {
@@ -1238,24 +1394,26 @@
         }
         
         function updateParams() {
+            if (!uniforms || Object.keys(uniforms).length === 0) return;
+            
             const cReal = parseFloat(document.getElementById('cReal').value || 0);
             const cImag = parseFloat(document.getElementById('cImag').value || 0);
             const cJ = parseFloat(document.getElementById('cJ').value || 0);
             const cK = parseFloat(document.getElementById('cK').value || 0);
             
-            uniforms.c.value.set(cReal, cImag, cJ, cK);
-            uniforms.maxIter.value = parseFloat(document.getElementById('maxIter').value);
-            uniforms.power.value = parseFloat(document.getElementById('power').value);
-            uniforms.escapeRadius.value = parseFloat(document.getElementById('escapeRadius').value);
-            uniforms.raySteps.value = parseFloat(document.getElementById('raySteps').value);
-            uniforms.detail.value = parseFloat(document.getElementById('detail').value);
-            uniforms.camDistance.value = parseFloat(document.getElementById('camDistance').value);
-            uniforms.ambient.value = parseFloat(document.getElementById('ambient').value);
-            uniforms.diffuse.value = parseFloat(document.getElementById('diffuse').value);
-            uniforms.textureScale.value = parseFloat(document.getElementById('textureScale').value);
-            uniforms.textureIntensity.value = parseFloat(document.getElementById('textureIntensity').value);
-            uniforms.useTexture.value = document.getElementById('useTexture').checked ? 1 : 0;
-            uniforms.textureType.value = parseInt(document.getElementById('textureType').value);
+            if (uniforms.c) uniforms.c.value.set(cReal, cImag, cJ, cK);
+            if (uniforms.maxIter) uniforms.maxIter.value = parseFloat(document.getElementById('maxIter').value);
+            if (uniforms.power) uniforms.power.value = parseFloat(document.getElementById('power').value);
+            if (uniforms.escapeRadius) uniforms.escapeRadius.value = parseFloat(document.getElementById('escapeRadius').value);
+            if (uniforms.raySteps) uniforms.raySteps.value = parseFloat(document.getElementById('raySteps').value);
+            if (uniforms.detail) uniforms.detail.value = parseFloat(document.getElementById('detail').value);
+            // Camera updates are handled by updateCameraParams()
+            if (uniforms.ambient) uniforms.ambient.value = parseFloat(document.getElementById('ambient').value);
+            if (uniforms.diffuse) uniforms.diffuse.value = parseFloat(document.getElementById('diffuse').value);
+            if (uniforms.textureScale) uniforms.textureScale.value = parseFloat(document.getElementById('textureScale').value);
+            if (uniforms.textureIntensity) uniforms.textureIntensity.value = parseFloat(document.getElementById('textureIntensity').value);
+            if (uniforms.useTexture) uniforms.useTexture.value = document.getElementById('useTexture').checked ? 1 : 0;
+            if (uniforms.textureType) uniforms.textureType.value = parseInt(document.getElementById('textureType').value);
             
             updateDisplayValues();
             saveCurrentSettings();
@@ -1296,34 +1454,90 @@
             document.getElementById('camDistAnimMaxValue').textContent = animRanges.camDistMax.toFixed(1);
         }
 
+        function updateCameraParams() {
+            if (!uniforms || !uniforms.camPos || !uniforms.camRot) return;
+            
+            camPos.x = parseFloat(document.getElementById('camPosX').value);
+            camPos.y = parseFloat(document.getElementById('camPosY').value);
+            camPos.z = parseFloat(document.getElementById('camPosZ').value);
+            camRot.x = parseFloat(document.getElementById('camRotX').value);
+            camRot.y = parseFloat(document.getElementById('camRotY').value);
+            camRot.z = parseFloat(document.getElementById('camRotZ').value);
+            
+            uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
+            uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+            
+            updateCameraDisplayValues();
+            saveCurrentSettings();
+        }
+        
+        function updateCameraDisplayValues() {
+            document.getElementById('camPosXValue').textContent = camPos.x.toFixed(1);
+            document.getElementById('camPosYValue').textContent = camPos.y.toFixed(1);
+            document.getElementById('camPosZValue').textContent = camPos.z.toFixed(1);
+            document.getElementById('camRotXValue').textContent = camRot.x.toFixed(2);
+            document.getElementById('camRotYValue').textContent = camRot.y.toFixed(2);
+            document.getElementById('camRotZValue').textContent = camRot.z.toFixed(2);
+        }
+        
+        function resetCameraPosition() {
+            camPos = { x: 0, y: 0, z: 3 };
+            document.getElementById('camPosX').value = camPos.x;
+            document.getElementById('camPosY').value = camPos.y;
+            document.getElementById('camPosZ').value = camPos.z;
+            updateCameraParams();
+        }
+        
+        function resetCameraRotation() {
+            camRot = { x: 0.3, y: 0, z: 0 };
+            document.getElementById('camRotX').value = camRot.x;
+            document.getElementById('camRotY').value = camRot.y;
+            document.getElementById('camRotZ').value = camRot.z;
+            updateCameraParams();
+        }
+        
+        function toggleControlPanel() {
+            const controls = document.getElementById('controls');
+            const button = document.getElementById('toggleControls');
+            controls.classList.toggle('collapsed');
+            button.classList.toggle('collapsed');
+            
+            if (controls.classList.contains('collapsed')) {
+                button.textContent = '☰ Show Controls';
+            } else {
+                button.textContent = '✕ Hide Controls';
+            }
+        }
+
         function updateDisplayValues() {
-            document.getElementById('maxIterValue').textContent = Math.round(uniforms.maxIter.value);
-            document.getElementById('powerValue').textContent = uniforms.power.value.toFixed(1);
-            document.getElementById('escapeRadiusValue').textContent = uniforms.escapeRadius.value.toFixed(1);
-            document.getElementById('rayStepsValue').textContent = uniforms.raySteps.value;
-            document.getElementById('detailValue').textContent = uniforms.detail.value.toFixed(4);
-            document.getElementById('camDistanceValue').textContent = uniforms.camDistance.value.toFixed(1);
-            document.getElementById('textureScaleValue').textContent = uniforms.textureScale.value.toFixed(1);
-            document.getElementById('textureIntensityValue').textContent = Math.round(uniforms.textureIntensity.value);
+            if (!uniforms || Object.keys(uniforms).length === 0) return;
+            
+            if (uniforms.maxIter) document.getElementById('maxIterValue').textContent = Math.round(uniforms.maxIter.value);
+            if (uniforms.power) document.getElementById('powerValue').textContent = uniforms.power.value.toFixed(1);
+            if (uniforms.escapeRadius) document.getElementById('escapeRadiusValue').textContent = uniforms.escapeRadius.value.toFixed(1);
+            if (uniforms.raySteps) document.getElementById('rayStepsValue').textContent = uniforms.raySteps.value;
+            if (uniforms.detail) document.getElementById('detailValue').textContent = uniforms.detail.value.toFixed(4);
+            if (uniforms.textureScale) document.getElementById('textureScaleValue').textContent = uniforms.textureScale.value.toFixed(1);
+            if (uniforms.textureIntensity) document.getElementById('textureIntensityValue').textContent = Math.round(uniforms.textureIntensity.value);
             
             // Update slider positions during animation
-            if (paramAnimating) {
-                document.getElementById('maxIter').value = Math.round(uniforms.maxIter.value);
-                document.getElementById('power').value = uniforms.power.value.toFixed(1);
-                document.getElementById('escapeRadius').value = uniforms.escapeRadius.value.toFixed(1);
-                document.getElementById('detail').value = uniforms.detail.value.toFixed(4);
+            if (paramAnimating && uniforms) {
+                if (uniforms.maxIter) document.getElementById('maxIter').value = Math.round(uniforms.maxIter.value);
+                if (uniforms.power) document.getElementById('power').value = uniforms.power.value.toFixed(1);
+                if (uniforms.escapeRadius) document.getElementById('escapeRadius').value = uniforms.escapeRadius.value.toFixed(1);
+                if (uniforms.detail) document.getElementById('detail').value = uniforms.detail.value.toFixed(4);
             }
             
-            if (textureAnimating) {
-                document.getElementById('textureScale').value = uniforms.textureScale.value.toFixed(1);
-                document.getElementById('textureIntensity').value = Math.round(uniforms.textureIntensity.value);
-                document.getElementById('textureType').value = uniforms.textureType.value;
+            if (textureAnimating && uniforms) {
+                if (uniforms.textureScale) document.getElementById('textureScale').value = uniforms.textureScale.value.toFixed(1);
+                if (uniforms.textureIntensity) document.getElementById('textureIntensity').value = Math.round(uniforms.textureIntensity.value);
+                if (uniforms.textureType) document.getElementById('textureType').value = uniforms.textureType.value;
             }
             
-            if (cameraAnimating) {
-                document.getElementById('camDistance').value = uniforms.camDistance.value.toFixed(1);
-                document.getElementById('ambient').value = uniforms.ambient.value.toFixed(1);
-                document.getElementById('diffuse').value = uniforms.diffuse.value.toFixed(1);
+            if (cameraAnimating && uniforms) {
+                if (uniforms.camPos) document.getElementById('camPosZ').value = uniforms.camPos.value.z.toFixed(1);
+                if (uniforms.ambient) document.getElementById('ambient').value = uniforms.ambient.value.toFixed(1);
+                if (uniforms.diffuse) document.getElementById('diffuse').value = uniforms.diffuse.value.toFixed(1);
             }
         }
         
@@ -1333,20 +1547,102 @@
             try {
                 uniforms.time.value += 0.016;
                 
-                // Handle keyboard movement
-                if (keys['w']) uniforms.camDistance.value = Math.max(0.5, uniforms.camDistance.value - 0.1);
-                if (keys['s']) uniforms.camDistance.value = Math.min(20, uniforms.camDistance.value + 0.1);
-                if (keys['a']) rotY -= 0.02;
-                if (keys['d']) rotY += 0.02;
+                // Handle camera-relative movement (FPS-style)
+                let moveSpeed = 0.1;
+                let needsUpdate = false;
                 
-                uniforms.rotY.value = rotY;
+                // Calculate forward, right, and up vectors based on camera rotation
+                const cosY = Math.cos(camRot.y);
+                const sinY = Math.sin(camRot.y);
+                const cosX = Math.cos(camRot.x);
+                const sinX = Math.sin(camRot.x);
                 
-                if (autoRotating) {
-                    rotY += animRanges.rotateSpeed;
-                    uniforms.rotY.value = rotY;
+                // Forward vector (camera's local -Z axis)
+                const forward = {
+                    x: sinY * cosX,
+                    y: -sinX,
+                    z: -cosY * cosX
+                };
+                
+                // Right vector (camera's local +X axis)
+                const right = {
+                    x: cosY,
+                    y: 0,
+                    z: sinY
+                };
+                
+                // Up vector (camera's local +Y axis)
+                const up = {
+                    x: sinY * sinX,
+                    y: cosX,
+                    z: -cosY * sinX
+                };
+                
+                // Movement controls (camera-relative) - increased bounds to reduce clipping
+                if (keys['w']) { // Forward
+                    camPos.x = Math.max(-50, Math.min(50, camPos.x + forward.x * moveSpeed));
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y + forward.y * moveSpeed));
+                    camPos.z = Math.max(-50, Math.min(50, camPos.z + forward.z * moveSpeed));
+                    needsUpdate = true;
+                }
+                if (keys['s']) { // Backward
+                    camPos.x = Math.max(-50, Math.min(50, camPos.x - forward.x * moveSpeed));
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y - forward.y * moveSpeed));
+                    camPos.z = Math.max(-50, Math.min(50, camPos.z - forward.z * moveSpeed));
+                    needsUpdate = true;
+                }
+                if (keys['a']) { // Strafe left
+                    camPos.x = Math.max(-50, Math.min(50, camPos.x - right.x * moveSpeed));
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y - right.y * moveSpeed));
+                    camPos.z = Math.max(-50, Math.min(50, camPos.z - right.z * moveSpeed));
+                    needsUpdate = true;
+                }
+                if (keys['d']) { // Strafe right
+                    camPos.x = Math.max(-50, Math.min(50, camPos.x + right.x * moveSpeed));
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y + right.y * moveSpeed));
+                    camPos.z = Math.max(-50, Math.min(50, camPos.z + right.z * moveSpeed));
+                    needsUpdate = true;
+                }
+                if (keys['shift']) { // Move up (world Y)
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y + moveSpeed));
+                    needsUpdate = true;
+                }
+                if (keys['control']) { // Move down (world Y)
+                    camPos.y = Math.max(-50, Math.min(50, camPos.y - moveSpeed));
+                    needsUpdate = true;
                 }
                 
-                if (animating) {
+                // Roll controls
+                if (keys['q']) { // Roll left
+                    camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z - 0.02));
+                    needsUpdate = true;
+                }
+                if (keys['e']) { // Roll right
+                    camRot.z = Math.max(-Math.PI, Math.min(Math.PI, camRot.z + 0.02));
+                    needsUpdate = true;
+                }
+                
+                // Update uniforms and UI only if movement occurred
+                if (needsUpdate && uniforms && uniforms.camPos && uniforms.camRot) {
+                    uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
+                    uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+                    document.getElementById('camPosX').value = camPos.x;
+                    document.getElementById('camPosY').value = camPos.y;
+                    document.getElementById('camPosZ').value = camPos.z;
+                    document.getElementById('camRotX').value = camRot.x;
+                    document.getElementById('camRotY').value = camRot.y;
+                    document.getElementById('camRotZ').value = camRot.z;
+                    updateCameraDisplayValues();
+                }
+                
+                if (autoRotating && uniforms && uniforms.camRot) {
+                    camRot.y += animRanges.rotateSpeed;
+                    uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+                    document.getElementById('camRotY').value = camRot.y;
+                    updateCameraDisplayValues();
+                }
+                
+                if (animating && uniforms && uniforms.c) {
                     const t = Date.now() * 0.0005;
                     const cRange = animRanges.cMax - animRanges.cMin;
                     const cCenter = (animRanges.cMax + animRanges.cMin) / 2;
@@ -1355,62 +1651,94 @@
                     updateDisplayValues();
                 }
                 
-                if (paramAnimating) {
+                if (paramAnimating && uniforms) {
                     const t = Date.now() * 0.0003;
                     // Animate fractal parameters using custom ranges
-                    const powerRange = animRanges.powerMax - animRanges.powerMin;
-                    const powerCenter = (animRanges.powerMax + animRanges.powerMin) / 2;
-                    uniforms.power.value = powerCenter + Math.sin(t * 0.8) * (powerRange / 2);
+                    if (uniforms.power) {
+                        const powerRange = animRanges.powerMax - animRanges.powerMin;
+                        const powerCenter = (animRanges.powerMax + animRanges.powerMin) / 2;
+                        uniforms.power.value = powerCenter + Math.sin(t * 0.8) * (powerRange / 2);
+                    }
                     
-                    const escapeRange = animRanges.escapeMax - animRanges.escapeMin;
-                    const escapeCenter = (animRanges.escapeMax + animRanges.escapeMin) / 2;
-                    uniforms.escapeRadius.value = escapeCenter + Math.sin(t * 0.6) * (escapeRange / 2);
+                    if (uniforms.escapeRadius) {
+                        const escapeRange = animRanges.escapeMax - animRanges.escapeMin;
+                        const escapeCenter = (animRanges.escapeMax + animRanges.escapeMin) / 2;
+                        uniforms.escapeRadius.value = escapeCenter + Math.sin(t * 0.6) * (escapeRange / 2);
+                    }
                     
-                    uniforms.maxIter.value = 32 + Math.sin(t * 0.4) * 20;
-                    uniforms.detail.value = 0.001 + Math.sin(t * 1.2) * 0.005;
+                    if (uniforms.maxIter) uniforms.maxIter.value = 32 + Math.sin(t * 0.4) * 20;
+                    if (uniforms.detail) uniforms.detail.value = 0.001 + Math.sin(t * 1.2) * 0.005;
                     updateDisplayValues();
                 }
                 
-                if (textureAnimating) {
+                if (textureAnimating && uniforms) {
                     const t = Date.now() * 0.0008;
                     // Animate texture parameters using custom ranges
-                    const scaleRange = animRanges.texScaleMax - animRanges.texScaleMin;
-                    const scaleCenter = (animRanges.texScaleMax + animRanges.texScaleMin) / 2;
-                    uniforms.textureScale.value = scaleCenter + Math.sin(t * 0.5) * (scaleRange / 2);
+                    if (uniforms.textureScale) {
+                        const scaleRange = animRanges.texScaleMax - animRanges.texScaleMin;
+                        const scaleCenter = (animRanges.texScaleMax + animRanges.texScaleMin) / 2;
+                        uniforms.textureScale.value = scaleCenter + Math.sin(t * 0.5) * (scaleRange / 2);
+                    }
                     
-                    const intensityRange = animRanges.texIntensityMax - animRanges.texIntensityMin;
-                    const intensityCenter = (animRanges.texIntensityMax + animRanges.texIntensityMin) / 2;
-                    uniforms.textureIntensity.value = intensityCenter + Math.sin(t * 0.7) * (intensityRange / 2);
+                    if (uniforms.textureIntensity) {
+                        const intensityRange = animRanges.texIntensityMax - animRanges.texIntensityMin;
+                        const intensityCenter = (animRanges.texIntensityMax + animRanges.texIntensityMin) / 2;
+                        uniforms.textureIntensity.value = intensityCenter + Math.sin(t * 0.7) * (intensityRange / 2);
+                    }
                     
                     // Cycle through texture types
-                    uniforms.textureType.value = Math.floor((Math.sin(t * 0.1) + 1) * 4);
+                    if (uniforms.textureType) uniforms.textureType.value = Math.floor((Math.sin(t * 0.1) + 1) * 4);
                     updateDisplayValues();
                 }
                 
-                if (cameraAnimating) {
+                if (cameraAnimating && uniforms) {
                     const t = Date.now() * 0.0004;
                     // Animate camera parameters using custom ranges
                     const distRange = animRanges.camDistMax - animRanges.camDistMin;
                     const distCenter = (animRanges.camDistMax + animRanges.camDistMin) / 2;
-                    uniforms.camDistance.value = distCenter + Math.sin(t * 0.6) * (distRange / 2);
+                    camPos.z = distCenter + Math.sin(t * 0.6) * (distRange / 2);
                     
-                    uniforms.ambient.value = 0.3 + Math.sin(t * 0.9) * 0.2;
-                    uniforms.diffuse.value = 0.7 + Math.sin(t * 0.8) * 0.3;
+                    if (uniforms.ambient) uniforms.ambient.value = 0.3 + Math.sin(t * 0.9) * 0.2;
+                    if (uniforms.diffuse) uniforms.diffuse.value = 0.7 + Math.sin(t * 0.8) * 0.3;
                     
-                    // Smooth camera orbit
-                    rotY += Math.sin(t * 0.3) * 0.01;
-                    rotX = 0.3 + Math.sin(t * 0.4) * 0.5;
-                    uniforms.rotX.value = rotX;
-                    uniforms.rotY.value = rotY;
+                    // Smooth camera orbit and movement
+                    camPos.x = Math.sin(t * 0.2) * 2.0;
+                    camPos.y = Math.cos(t * 0.15) * 1.5;
+                    camRot.x = 0.3 + Math.sin(t * 0.4) * 0.5;
+                    camRot.y += Math.sin(t * 0.3) * 0.01;
+                    camRot.z = Math.sin(t * 0.25) * 0.3;
+                    
+                    if (uniforms.camPos) uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
+                    if (uniforms.camRot) uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+                    
+                    // Update sliders
+                    document.getElementById('camPosX').value = camPos.x;
+                    document.getElementById('camPosY').value = camPos.y;
+                    document.getElementById('camPosZ').value = camPos.z;
+                    document.getElementById('camRotX').value = camRot.x;
+                    document.getElementById('camRotY').value = camRot.y;
+                    document.getElementById('camRotZ').value = camRot.z;
+                    
                     updateDisplayValues();
+                    updateCameraDisplayValues();
                 }
                 
-                if (morphAnimating) {
+                if (morphAnimating && uniforms && uniforms.morphAmount) {
                     const t = Date.now() * 0.0002;
                     // Animate morphing between 0 and 1
                     uniforms.morphAmount.value = (Math.sin(t) + 1.0) * 0.5;
                     document.getElementById('morphAmount').value = uniforms.morphAmount.value.toFixed(2);
                     document.getElementById('morphAmountValue').textContent = uniforms.morphAmount.value.toFixed(2);
+                }
+                
+                if (presetMorphAnimating && sourcePreset && targetPreset && document.getElementById('enablePresetMorphing').checked) {
+                    const t = Date.now() * 0.0001; // Slower animation for preset morphing
+                    const morphAmount = (Math.sin(t) + 1.0) * 0.5;
+                    
+                    document.getElementById('presetMorphAmount').value = morphAmount.toFixed(2);
+                    document.getElementById('presetMorphAmountValue').textContent = morphAmount.toFixed(2);
+                    
+                    applyPresetMorph(sourcePreset, targetPreset, morphAmount);
                 }
                 
                 renderer.render(scene, camera);
@@ -1484,6 +1812,91 @@
             morphAnimating = document.getElementById('animateMorph').checked;
         }
         
+        function togglePresetMorphAnim() {
+            presetMorphAnimating = document.getElementById('animatePresetMorph').checked;
+        }
+        
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+        
+        function applyPresetMorph(sourceSettings, targetSettings, morphAmount) {
+            if (!sourceSettings || !targetSettings) return;
+            
+            const t = morphAmount;
+            
+            // Morph numeric parameters
+            const morphedSettings = {
+                cReal: lerp(parseFloat(sourceSettings.cReal), parseFloat(targetSettings.cReal), t),
+                cImag: lerp(parseFloat(sourceSettings.cImag), parseFloat(targetSettings.cImag), t),
+                cJ: lerp(parseFloat(sourceSettings.cJ), parseFloat(targetSettings.cJ), t),
+                cK: lerp(parseFloat(sourceSettings.cK), parseFloat(targetSettings.cK), t),
+                power: lerp(parseFloat(sourceSettings.power), parseFloat(targetSettings.power), t),
+                escapeRadius: lerp(parseFloat(sourceSettings.escapeRadius), parseFloat(targetSettings.escapeRadius), t),
+                camDistance: lerp(parseFloat(sourceSettings.camDistance), parseFloat(targetSettings.camDistance), t),
+                ambient: lerp(parseFloat(sourceSettings.ambient), parseFloat(targetSettings.ambient), t),
+                diffuse: lerp(parseFloat(sourceSettings.diffuse), parseFloat(targetSettings.diffuse), t),
+                textureScale: lerp(parseFloat(sourceSettings.textureScale), parseFloat(targetSettings.textureScale), t),
+                textureIntensity: lerp(parseFloat(sourceSettings.textureIntensity), parseFloat(targetSettings.textureIntensity), t),
+                rotX: lerp(sourceSettings.rotX, targetSettings.rotX, t),
+                rotY: lerp(sourceSettings.rotY, targetSettings.rotY, t)
+            };
+            
+            // Apply morphed values to UI and uniforms
+            document.getElementById('cReal').value = morphedSettings.cReal.toFixed(2);
+            document.getElementById('cImag').value = morphedSettings.cImag.toFixed(2);
+            document.getElementById('cJ').value = morphedSettings.cJ.toFixed(2);
+            document.getElementById('cK').value = morphedSettings.cK.toFixed(2);
+            document.getElementById('power').value = morphedSettings.power.toFixed(1);
+            document.getElementById('escapeRadius').value = morphedSettings.escapeRadius.toFixed(1);
+            document.getElementById('camDistance').value = morphedSettings.camDistance.toFixed(1);
+            document.getElementById('ambient').value = morphedSettings.ambient.toFixed(1);
+            document.getElementById('diffuse').value = morphedSettings.diffuse.toFixed(1);
+            document.getElementById('textureScale').value = morphedSettings.textureScale.toFixed(1);
+            document.getElementById('textureIntensity').value = Math.round(morphedSettings.textureIntensity);
+            
+            // Update uniforms
+            uniforms.c.value.set(morphedSettings.cReal, morphedSettings.cImag, morphedSettings.cJ, morphedSettings.cK);
+            uniforms.power.value = morphedSettings.power;
+            uniforms.escapeRadius.value = morphedSettings.escapeRadius;
+            uniforms.ambient.value = morphedSettings.ambient;
+            uniforms.diffuse.value = morphedSettings.diffuse;
+            uniforms.textureScale.value = morphedSettings.textureScale;
+            uniforms.textureIntensity.value = morphedSettings.textureIntensity;
+            
+            // Update camera position and rotation (6DOF system)
+            camPos.z = morphedSettings.camDistance || 3.0;  // Use camDistance as Z position
+            camRot.x = morphedSettings.rotX || 0.3;
+            camRot.y = morphedSettings.rotY || 0.0;
+            uniforms.camPos.value.set(camPos.x, camPos.y, camPos.z);
+            uniforms.camRot.value.set(camRot.x, camRot.y, camRot.z);
+            
+            // Morph formulas (at 0.5 threshold switch to target)
+            if (t < 0.5) {
+                currentFormula = sourceSettings.formulaSelect;
+                uniforms.formula.value = formulaIds[currentFormula];
+                document.getElementById('formulaSelect').value = currentFormula;
+            } else {
+                currentFormula = targetSettings.formulaSelect;
+                uniforms.formula.value = formulaIds[currentFormula];
+                document.getElementById('formulaSelect').value = currentFormula;
+            }
+            
+            // Morph boolean settings (threshold at 0.5)
+            document.getElementById('useTexture').checked = t < 0.5 ? sourceSettings.useTexture : targetSettings.useTexture;
+            uniforms.useTexture.value = document.getElementById('useTexture').checked ? 1 : 0;
+            
+            // Morph discrete values (texture type)
+            const sourceTextureType = parseInt(sourceSettings.textureType);
+            const targetTextureType = parseInt(targetSettings.textureType);
+            const morphedTextureType = Math.round(lerp(sourceTextureType, targetTextureType, t));
+            document.getElementById('textureType').value = morphedTextureType;
+            uniforms.textureType.value = morphedTextureType;
+            
+            updateDisplayValues();
+            document.getElementById('currentFormula').textContent = formulaNames[currentFormula];
+        }
+        
         // Local storage functions
         function saveCurrentSettings() {
             const settings = {
@@ -1497,15 +1910,18 @@
                 escapeRadius: document.getElementById('escapeRadius').value,
                 raySteps: document.getElementById('raySteps').value,
                 detail: document.getElementById('detail').value,
-                camDistance: document.getElementById('camDistance').value,
                 ambient: document.getElementById('ambient').value,
                 diffuse: document.getElementById('diffuse').value,
                 textureScale: document.getElementById('textureScale').value,
                 textureIntensity: document.getElementById('textureIntensity').value,
                 useTexture: document.getElementById('useTexture').checked,
                 textureType: document.getElementById('textureType').value,
-                rotX: rotX,
-                rotY: rotY,
+                camPosX: camPos.x,
+                camPosY: camPos.y,
+                camPosZ: camPos.z,
+                camRotX: camRot.x,
+                camRotY: camRot.y,
+                camRotZ: camRot.z,
                 animateC: document.getElementById('animateC').checked,
                 autoRotateCheck: document.getElementById('autoRotateCheck').checked,
                 animateParams: document.getElementById('animateParams').checked,
@@ -1516,6 +1932,12 @@
                 targetFormulaSelect: targetFormula,
                 morphAmount: document.getElementById('morphAmount').value,
                 animateMorph: document.getElementById('animateMorph').checked,
+                // Preset morphing settings
+                enablePresetMorphing: document.getElementById('enablePresetMorphing').checked,
+                sourcePresetSelect: document.getElementById('sourcePresetSelect').value,
+                targetPresetSelect: document.getElementById('targetPresetSelect').value,
+                presetMorphAmount: document.getElementById('presetMorphAmount').value,
+                animatePresetMorph: document.getElementById('animatePresetMorph').checked,
                 // Animation ranges
                 animRanges: animRanges
             };
@@ -1538,7 +1960,12 @@
                 document.getElementById('escapeRadius').value = parsed.escapeRadius || 4.0;
                 document.getElementById('raySteps').value = parsed.raySteps || 128;
                 document.getElementById('detail').value = parsed.detail || 0.001;
-                document.getElementById('camDistance').value = parsed.camDistance || 3.0;
+                document.getElementById('camPosX').value = parsed.camPosX || 0;
+                document.getElementById('camPosY').value = parsed.camPosY || 0;
+                document.getElementById('camPosZ').value = parsed.camPosZ || 3;
+                document.getElementById('camRotX').value = parsed.camRotX || 0.3;
+                document.getElementById('camRotY').value = parsed.camRotY || 0;
+                document.getElementById('camRotZ').value = parsed.camRotZ || 0;
                 document.getElementById('ambient').value = parsed.ambient || 0.3;
                 document.getElementById('diffuse').value = parsed.diffuse || 0.7;
                 document.getElementById('textureScale').value = parsed.textureScale || 2.0;
@@ -1571,9 +1998,13 @@
                 // Update morphing variables
                 targetFormula = parsed.targetFormulaSelect || 'nova3d';
                 
-                // Update camera rotation
-                rotX = parsed.rotX || 0.3;
-                rotY = parsed.rotY || 0.0;
+                // Update camera position and rotation
+                camPos.x = parsed.camPosX || 0;
+                camPos.y = parsed.camPosY || 0;
+                camPos.z = parsed.camPosZ || 3;
+                camRot.x = parsed.camRotX || 0.3;
+                camRot.y = parsed.camRotY || 0;
+                camRot.z = parsed.camRotZ || 0;
                 
                 // Update animation ranges
                 if (parsed.animRanges) {
@@ -1609,6 +2040,7 @@
                 // Only call updateParams if uniforms exist (i.e., after init)
                 if (uniforms && Object.keys(uniforms).length > 0) {
                     updateParams();
+                    updateCameraParams();
                     // Update morphing uniforms
                     uniforms.enableMorphing.value = parsed.enableMorphing ? 1 : 0;
                     uniforms.targetFormula.value = formulaIds[targetFormula];
@@ -1776,6 +2208,36 @@
                 option.value = name;
                 option.textContent = name;
                 select.appendChild(option);
+            });
+            
+            // Also update the morphing lists
+            updatePresetMorphingLists();
+        }
+        
+        function updatePresetMorphingLists() {
+            const presets = JSON.parse(localStorage.getItem('fractalPresets') || '{}');
+            const sourceSelect = document.getElementById('sourcePresetSelect');
+            const targetSelect = document.getElementById('targetPresetSelect');
+            
+            // Clear existing options except first
+            while (sourceSelect.children.length > 1) {
+                sourceSelect.removeChild(sourceSelect.lastChild);
+            }
+            while (targetSelect.children.length > 1) {
+                targetSelect.removeChild(targetSelect.lastChild);
+            }
+            
+            // Add preset options to both selects
+            Object.keys(presets).forEach(name => {
+                const sourceOption = document.createElement('option');
+                sourceOption.value = name;
+                sourceOption.textContent = name;
+                sourceSelect.appendChild(sourceOption);
+                
+                const targetOption = document.createElement('option');
+                targetOption.value = name;
+                targetOption.textContent = name;
+                targetSelect.appendChild(targetOption);
             });
         }
         
